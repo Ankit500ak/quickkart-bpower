@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import SiteHeader from "@/components/SiteHeader";
 import { AuthProvider } from "@/lib/auth";
+import { CartProvider } from "@/lib/cart";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,20 +28,31 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col font-sans antialiased">
         <AuthProvider>
-          <SiteHeader />
-          <div className="flex-1">{children}</div>
-          <footer className="border-t border-neutral-200 bg-white/60 dark:border-neutral-800 dark:bg-neutral-900/60">
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-4 text-xs text-neutral-500 sm:px-6">
-              <span className="font-semibold text-neutral-600 dark:text-neutral-400">
-                QuickKart Compare
-              </span>
-              <span>
-                Price-comparison + multi-vendor marketplace demo. Prices are
-                labelled snapshots, payments are simulated — see the repo
-                README.
-              </span>
-            </div>
-          </footer>
+          <CartProvider>
+            <SiteHeader />
+            <div className="flex-1">{children}</div>
+            <footer className="mt-4 border-t border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+              <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-cart text-sm font-black text-white italic">
+                    Q
+                  </span>
+                  <span className="font-extrabold tracking-tight text-neutral-800 italic dark:text-neutral-100">
+                    QuickKart
+                  </span>
+                  <span className="text-xs text-neutral-400">
+                    Price comparison + multi-vendor marketplace demo
+                  </span>
+                </div>
+                <p className="mt-3 max-w-3xl text-xs leading-relaxed text-neutral-500">
+                  Data honesty note: prices shown are labelled snapshots
+                  (seed data) with a fetch time on every row — not a live
+                  scrape. Payments are simulated; no real money moves. See
+                  the repo README for the full note.
+                </p>
+              </div>
+            </footer>
+          </CartProvider>
         </AuthProvider>
       </body>
     </html>

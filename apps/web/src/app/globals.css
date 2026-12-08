@@ -12,6 +12,16 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Brand palette — Blinkit-style yellow band + leaf-green cart actions. */
+@theme {
+  --color-brand: #f8cb46;
+  --color-brand-deep: #eabd35;
+  --color-cart: #0c831f;
+  --color-cart-deep: #096e17;
+  --color-cart-soft: #e9f7ec;
+  --color-ink: #1c2a12;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
@@ -39,8 +49,8 @@ body {
   .input {
     @apply rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm
       text-neutral-900 shadow-sm outline-none transition
-      placeholder:text-neutral-400 focus:border-emerald-500 focus:ring-2
-      focus:ring-emerald-500/40 dark:border-neutral-700 dark:bg-neutral-900
+      placeholder:text-neutral-400 focus:border-cart focus:ring-2
+      focus:ring-cart/40 dark:border-neutral-700 dark:bg-neutral-900
       dark:text-neutral-100;
   }
 
@@ -51,17 +61,59 @@ body {
 
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-lg
-      bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm
-      transition hover:bg-emerald-700 focus:outline-none focus:ring-2
-      focus:ring-emerald-500/50 disabled:cursor-not-allowed
+      bg-cart px-5 py-2.5 text-sm font-semibold text-white shadow-sm
+      transition hover:bg-cart-deep focus:outline-none focus:ring-2
+      focus:ring-cart/50 disabled:cursor-not-allowed
       disabled:opacity-50;
+  }
+
+  /* Filled cart-green action (Blinkit cart button / checkout CTA). */
+  .btn-cart {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl
+      bg-cart px-5 py-3 text-sm font-bold text-white shadow-md
+      transition hover:bg-cart-deep focus:outline-none focus:ring-2
+      focus:ring-cart/50 disabled:cursor-not-allowed
+      disabled:opacity-50;
+  }
+
+  /* The iconic green-outlined ADD button on product cards. */
+  .btn-add {
+    @apply inline-flex h-9 w-[92px] items-center justify-center rounded-lg
+      border border-cart bg-white text-sm font-extrabold tracking-wide
+      text-cart uppercase shadow-[0_2px_8px_rgba(12,131,31,0.18)]
+      transition hover:bg-cart-soft focus:outline-none focus:ring-2
+      focus:ring-cart/40 disabled:cursor-not-allowed disabled:opacity-50
+      dark:bg-neutral-900;
+  }
+
+  /* Filled − qty + stepper that replaces ADD once the item is in cart. */
+  .stepper {
+    @apply inline-flex h-9 w-[92px] items-center justify-between
+      rounded-lg bg-cart text-white shadow-[0_2px_8px_rgba(12,131,31,0.25)];
+  }
+  .stepper button {
+    @apply flex h-full w-8 items-center justify-center text-lg font-bold
+      transition hover:bg-white/15 disabled:opacity-50;
+  }
+
+  /* Big rounded search bar that sits on the yellow header band. */
+  .search-bar {
+    @apply w-full rounded-xl border border-black/10 bg-white py-3
+      pr-4 pl-11 text-[15px] text-neutral-900 shadow-sm outline-none
+      transition placeholder:text-neutral-400 focus:ring-2
+      focus:ring-cart/60;
+  }
+
+  .section-title {
+    @apply text-xl font-extrabold tracking-tight text-neutral-900
+      sm:text-2xl dark:text-neutral-50;
   }
 
   .btn-outline {
     @apply inline-flex items-center justify-center gap-2 rounded-lg border
       border-neutral-300 bg-white px-4 py-2 text-sm font-medium
       text-neutral-700 shadow-sm transition hover:bg-neutral-50
-      focus:outline-none focus:ring-2 focus:ring-emerald-500/40
+      focus:outline-none focus:ring-2 focus:ring-cart/40
       disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700
       dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800;
   }
@@ -106,4 +158,13 @@ body {
   .pill-blue {
     @apply bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300;
   }
+}
+
+/* Horizontally scrolling rails (categories) hide their scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
