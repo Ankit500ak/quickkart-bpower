@@ -65,13 +65,16 @@ def place_order(
                 code="product_not_sellable",
             )
         price_row = own_platform_price(db, product.id)
-        if price_row is None or not price_row.in_stock:
+        if price_row is None:
             raise bad_request(
                 f"'{product.name}' is not available for purchase",
                 code="product_not_sellable",
             )
+        # Inventory is the source of truth for availability at checkout;
+        # the price row's in_stock flag mirrors it (vendor updates keep
+        # the two in sync).
         stock = product.inventory.stock_qty if product.inventory else 0
-        if stock < item.qty:
+        if stock < item.qty or not price_row.in_stock:
             raise conflict(
                 f"Only {stock} unit(s) of '{product.name}' left in stock",
                 code="insufficient_stock",
