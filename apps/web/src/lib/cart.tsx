@@ -34,41 +34,55 @@ const CartContext = createContext<CartState | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [cart, setCart] = useState<Cart | null>(null);
+  // The mirrored cart is tagged with its owner's id; anything that does
+  // not belong to the currently signed-in customer is never exposed.
+  const [entry, setEntry] = useState<{ userId: string; cart: Cart } | null>(
+    null
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const cart =
+    user?.role === "customer" && entry?.userId === user.id ? entry.cart : null;
+
+  const store = useCallback(
+    (c: Cart) => {
+      if (user?.role === "customer") setEntry({ userId: user.id, cart: c });
+    },
+    [user]
+  );
+
   const refresh = useCallback(async () => {
+    if (user?.role !== "customer") return;
     try {
-      setCart(await api.getCart());
+      const c = await api.getCart();
+      setEntry({ userId: user.id, cart: c });
     } catch {
-      setCart(null);
+      setEntry(null);
     }
-  }, []);
+  }, [user]);
 
   // Mirror the server cart whenever the signed-in customer changes.
   useEffect(() => {
-    if (user?.role === "customer") {
-      let cancelled = false;
-      api
-        .getCart()
-        .then((c) => {
-          if (!cancelled) setCart(c);
-        })
-        .catch(() => {
-          if (!cancelled) setCart(null);
-        });
-      return () => {
-        cancelled = true;
-      };
-    }
-    setCart(null);
+    if (user?.role !== "customer") return;
+    let cancelled = false;
+    api
+      .getCart()
+      .then((c) => {
+        if (!cancelled) setEntry({ userId: user.id, cart: c });
+      })
+      .catch(() => {
+        if (!cancelled) setEntry(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   const mutate = useCallback(
     async (productId: string, run: () => Promise<Cart>) => {
       setBusyId(productId);
       try {
-        setCart(await run());
+        store(await run());
       } catch (e) {
         // Resync from the server so the UI never drifts from the truth.
         await refresh();
@@ -77,7 +91,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setBusyId(null);
       }
     },
-    [refresh]
+    [refresh, store]
   );
 
   const add = useCallback(
@@ -91,7 +105,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       mutate(productId, async () => {
         const item = cart?.items.find((i) => i.product_id === productId);
         if (!item) {
-          if (qty <= 0) return cart as Cart;
+          if (qty <= 0) return api.getCart();
           return api.addToCart(productId, qty);
         }
         if (qty <= 0) return api.removeCartItem(item.id);
@@ -106,7 +120,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [cart]
   );
 
-  const applyCart = useCallback((c: Cart) => setCart(c), []);
+  const applyCart = useCallback((c: Cart) => store(c), [store]);
 
   const count = cart?.items.reduce((n, i) => n + i.qty, 0) ?? 0;
 

@@ -21,20 +21,26 @@ function CompareInner() {
   const searchParams = useSearchParams();
   const paramQ = searchParams.get("q");
   const paramCategory = searchParams.get("category");
-  const [q, setQ] = useState(paramQ ?? "");
+  // Search text and category follow the URL (the header search bar and
+  // category links drive this page); local edits override the param
+  // until the param itself changes again.
+  const [qState, setQState] = useState({ param: paramQ, value: paramQ ?? "" });
+  const q = qState.param === paramQ ? qState.value : (paramQ ?? "");
+  const setQ = (v: string) => setQState({ param: paramQ, value: v });
+  const [catState, setCatState] = useState({
+    param: paramCategory,
+    value: paramCategory ?? "",
+  });
+  const category =
+    catState.param === paramCategory
+      ? catState.value
+      : (paramCategory ?? "");
+  const setCategory = (slug: string) =>
+    setCatState({ param: paramCategory, value: slug });
   const [platform, setPlatform] = useState("");
-  const [category, setCategory] = useState(paramCategory ?? "");
   const [sort, setSort] = useState<NonNullable<CompareParams["sort"]>>("name");
   const [results, setResults] = useState<CompareProduct[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // The header search bar and category links drive this page via the URL.
-  useEffect(() => {
-    if (paramQ !== null) setQ(paramQ);
-  }, [paramQ]);
-  useEffect(() => {
-    if (paramCategory !== null) setCategory(paramCategory);
-  }, [paramCategory]);
 
   useEffect(() => {
     let cancelled = false;

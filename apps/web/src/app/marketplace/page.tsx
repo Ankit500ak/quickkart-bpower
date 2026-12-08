@@ -11,15 +11,19 @@ function MarketplaceInner() {
   const searchParams = useSearchParams();
   const paramCategory = searchParams.get("category") ?? "";
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState(paramCategory);
+  // The category follows the URL param (category rail links land here);
+  // a local rail click overrides it until the param changes again.
+  const [catState, setCatState] = useState({
+    param: paramCategory,
+    value: paramCategory,
+  });
+  const category =
+    catState.param === paramCategory ? catState.value : paramCategory;
+  const setCategory = (slug: string) =>
+    setCatState({ param: paramCategory, value: slug });
   const [sort, setSort] = useState("name");
   const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  // Arriving (or re-arriving) via a category link updates the filter.
-  useEffect(() => {
-    setCategory(paramCategory);
-  }, [paramCategory]);
 
   useEffect(() => {
     let cancelled = false;
