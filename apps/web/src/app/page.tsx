@@ -1,40 +1,67 @@
 import Link from "next/link";
 import BestPriceBoard from "@/components/BestPriceBoard";
+import CategoryRail from "@/components/CategoryRail";
+import HomeMarket from "@/components/HomeMarket";
 
 export default function Home() {
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
-      <div className="card overflow-hidden">
-        <div className="border-l-4 border-emerald-500 px-6 py-8 sm:px-10 sm:py-10">
-          <p className="text-sm font-semibold tracking-wide text-emerald-600 uppercase">
-            QuickKart Compare
+    <main className="mx-auto max-w-7xl px-4 pb-6 sm:px-6">
+      {/* ---- Offer strip (honest copy: what the demo actually does) ---- */}
+      <section className="relative mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-brand via-[#f9d976] to-[#fdf3c9] px-6 py-8 shadow-sm sm:px-10 sm:py-10">
+        <div
+          aria-hidden
+          className="absolute -top-16 -right-10 h-56 w-56 rounded-full bg-cart/15"
+        />
+        <div
+          aria-hidden
+          className="absolute -right-4 -bottom-20 h-48 w-48 rounded-full bg-white/40"
+        />
+        <div className="relative max-w-2xl">
+          <p className="text-xs font-extrabold tracking-widest text-cart-deep uppercase">
+            Compare · Shop · Save
           </p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-bold leading-tight tracking-tight">
-            Compare quick-commerce prices. Buy from local vendors.
+          <h1 className="mt-2 text-3xl leading-tight font-black tracking-tight text-ink sm:text-4xl">
+            Groceries at the best price, compared across 3 platforms.
           </h1>
-          <p className="mt-4 max-w-3xl text-lg text-neutral-600 dark:text-neutral-400">
-            One catalog powering both a Blinkit / Zepto price comparison and a
-            multi-vendor marketplace. Search a product to see per-platform
-            prices with the lowest highlighted — or shop the marketplace and
-            check out from multiple vendors in a single order that splits
-            automatically per vendor.
+          <p className="mt-3 max-w-xl text-[15px] leading-relaxed font-medium text-black/60">
+            See Blinkit, Zepto and QuickKart prices side by side for every
+            product — the best deal is highlighted, and every price carries
+            its fetch time. Then buy from local vendors in one order that
+            splits per vendor automatically.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/compare" className="btn-primary">
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link href="/compare" className="btn-cart">
               Compare prices
             </Link>
-            <Link href="/marketplace" className="btn-outline">
-              Marketplace
+            <Link
+              href="/marketplace"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/90 px-5 py-3 text-sm font-bold text-ink shadow-md transition hover:bg-white"
+            >
+              Shop marketplace
             </Link>
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="mt-10 max-w-3xl">
+      {/* ---- Shop by category ---- */}
+      <section className="mt-10">
+        <h2 className="section-title">Shop by category</h2>
+        <div className="mt-4">
+          <CategoryRail linkBase="/marketplace" />
+        </div>
+      </section>
+
+      {/* ---- Best deals ---- */}
+      <div className="mt-12">
         <BestPriceBoard limit={6} />
       </div>
 
-      <p className="mt-10 max-w-3xl text-sm text-neutral-500">
+      {/* ---- Marketplace grid ---- */}
+      <div className="mt-12">
+        <HomeMarket />
+      </div>
+
+      <p className="mt-12 max-w-3xl text-xs leading-relaxed text-neutral-400">
         Demo accounts (password <code>demo1234</code>):{" "}
         <code>customer@demo.in</code>, <code>vendor@demo.in</code>,{" "}
         <code>vendor2@demo.in</code>, <code>admin@demo.in</code>. Prices are

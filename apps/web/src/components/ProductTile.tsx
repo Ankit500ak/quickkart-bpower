@@ -20,7 +20,7 @@ export default function ProductTile({
 }: {
   name: string;
   quantityLabel?: string | null;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "card";
 }) {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
@@ -30,7 +30,9 @@ export default function ProductTile({
       ? "h-56 text-7xl"
       : size === "sm"
         ? "h-14 w-14 shrink-0 rounded-lg text-xl"
-        : "h-36 text-5xl";
+        : size === "card"
+          ? "h-32 text-4xl"
+          : "h-36 text-5xl";
   return (
     <div
       aria-hidden
