@@ -1,0 +1,136 @@
+"""Catalog endpoints (public): marketplace listing, product detail,
+categories. Marketplace listing = products priced on our own platform
+(QuickKart) by an approved vendor (or platform-catalog items)."""
+
+import uuid
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from ..core.errors import not_found
+from ..db.base import get_db
+from ..models.catalog import Category, Platform, Product, ProductPrice
+from ..schemas.catalog import (
+    CategoryOut,
+    ProductDetailOut,
+    ProductListResponse,
+    ProductOut,
+)
+from .compare import build_compare_out
+
+router = APIRouter(tags=["catalog"])
+
+
+def _own_platform_price(product: Product) -> ProductPrice | None:
+    for p in product.prices:
+        if not p.platform.is_external:
+            return p
+    return None
+
+
+def _to_product_out(product: Product) -> ProductOut:
+    own_price = _own_platform_price(product)
+    return ProductOut(
+        id=product.id,
+        name=product.name,
+        brand=product.brand,
+        description=product.description,
+        image_url=product.image_url,
+        quantity_label=product.quantity_label,
+        category=product.category.name if product.category else None,
+        vendor_store=product.vendor.store_name if product.vendor else None,
+        price=own_price.price if own_price else None,
+        mrp=own_price.mrp if own_price else None,
+        in_stock=(product.inventory.stock_qty > 0) if product.inventory else None,
+    )
+
+
+def _marketplace_query():
+    return (
+        select(Product)
+        .join(ProductPrice, ProductPrice.product_id == Product.id)
+        .join(Platform, ProductPrice.platform_id == Platform.id)
+        .where(
+            Product.is_active.is_(True),
+            Platform.is_external.is_(False),
+        )
+        .options(
+            selectinload(Product.prices).selectinload(ProductPrice.platform),
+            selectinload(Product.category),
+            selectinload(Product.inventory),
+            selectinload(Product.vendor),
+        )
+    )
+
+
+@router.get("/products", response_model=ProductListResponse)
+def list_products(
+    search: str = Query(default=""),
+    category: str | None = Query(default=None, description="Category slug"),
+    sort: str = Query(default="name", pattern="^(name|price_asc|price_desc)$"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    stmt = _marketplace_query()
+    if search:
+        like = f"%{search}%"
+        stmt = stmt.where(Product.name.ilike(like) | Product.brand.ilike(like))
+    if category:
+        stmt = stmt.join(Category, Product.category_id == Category.id).where(
+            Category.slug == category
+        )
+    products = list(db.scalars(stmt).unique())
+    # Only approved vendors sell in the marketplace (server-side gate);
+    # vendor-less catalog items are comparison-only and excluded here.
+    products = [
+        p
+        for p in products
+        if p.vendor is not None and p.vendor.status == "approved"
+    ]
+
+    def price_of(p: Product):
+        own = _own_platform_price(p)
+        return own.price if own else None
+
+    if sort == "price_asc":
+        products.sort(key=lambda p: (price_of(p) is None, price_of(p)))
+    elif sort == "price_desc":
+        products.sort(key=lambda p: (price_of(p) is None, -(price_of(p) or 0)))
+    else:
+        products.sort(key=lambda p: p.name)
+
+    total = len(products)
+    start = (page - 1) * page_size
+    page_items = products[start : start + page_size]
+    return ProductListResponse(
+        count=total,
+        page=page,
+        page_size=page_size,
+        results=[_to_product_out(p) for p in page_items],
+    )
+
+
+@router.get("/products/{product_id}", response_model=ProductDetailOut)
+def product_detail(product_id: uuid.UUID, db: Session = Depends(get_db)):
+    product = db.scalar(
+        select(Product)
+        .where(Product.id == product_id)
+        .options(
+            selectinload(Product.prices).selectinload(ProductPrice.platform),
+            selectinload(Product.category),
+            selectinload(Product.inventory),
+            selectinload(Product.vendor),
+        )
+    )
+    if product is None:
+        raise not_found("Product not found")
+    out = _to_product_out(product)
+    compare = build_compare_out(product)
+    return ProductDetailOut(**out.model_dump(), prices=compare.prices)
+
+
+@router.get("/categories", response_model=list[CategoryOut])
+def list_categories(db: Session = Depends(get_db)):
+    return list(db.scalars(select(Category).order_by(Category.name)))

@@ -1,0 +1,72 @@
+"""QuickKart Compare API — app factory, router registration, CORS and the
+standard error-shape handlers."""
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from .core.errors import ApiError, error_body
+from .routers import auth, catalog, compare
+
+_HTTP_CODES = {
+    400: "bad_request",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "not_found",
+    405: "method_not_allowed",
+    409: "conflict",
+    422: "validation_error",
+}
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="QuickKart Compare API", version="0.1.0")
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],  # dev/demo only; lock down per-deployment
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(ApiError)
+    async def api_error_handler(_: Request, exc: ApiError):
+        return JSONResponse(
+            status_code=exc.status_code, content=error_body(exc.code, exc.message)
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_handler(_: Request, exc: StarletteHTTPException):
+        message = exc.detail if isinstance(exc.detail, str) else "Request failed"
+        code = _HTTP_CODES.get(exc.status_code, "http_error")
+        return JSONResponse(
+            status_code=exc.status_code, content=error_body(code, message)
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(_: Request, exc: RequestValidationError):
+        first = exc.errors()[0] if exc.errors() else {}
+        message = first.get("msg", "Validation failed")
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            content=error_body("validation_error", message),
+        )
+
+    @app.get("/health", tags=["meta"])
+    def health():
+        return {"status": "ok"}
+
+    @app.get("/", tags=["meta"])
+    def root():
+        return {"name": "QuickKart Compare API", "docs": "/docs", "health": "/health"}
+
+    app.include_router(auth.router, prefix="/api/v1")
+    app.include_router(catalog.router, prefix="/api/v1")
+    app.include_router(compare.router, prefix="/api/v1")
+    return app
+
+
+app = create_app()
