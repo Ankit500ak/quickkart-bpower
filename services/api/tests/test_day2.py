@@ -437,3 +437,38 @@ def test_order_history_is_private(client, customer_token):
     assert resp.status_code == 404  # not 403: existence is not leaked
     resp = client.get("/api/v1/orders", headers=_auth(other_token))
     assert resp.json() == []
+
+
+# --- D-2: COD orders must reject the online pay endpoint ----------------------
+
+
+def test_cod_order_rejects_online_payment(client, customer_token, fresh_token):
+    prod = _vendor_create(client, fresh_token, "COD Test Honey", 120)
+    resp = client.post(
+        "/api/v1/cart/items",
+        headers=_auth(customer_token),
+        json={"product_id": prod["id"], "qty": 1},
+    )
+    assert resp.status_code == 200, resp.text
+
+    resp = client.post(
+        "/api/v1/orders",
+        headers=_auth(customer_token),
+        json={"address": ADDRESS, "payment_method": "cod"},
+    )
+    assert resp.status_code == 201, resp.text
+    order = resp.json()
+    assert order["payments"][0]["method"] == "cod"
+
+    # The online (simulated) pay endpoint must refuse a COD order...
+    resp = client.post(
+        f"/api/v1/orders/{order['id']}/pay", headers=_auth(customer_token)
+    )
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["detail"]["code"] == "cod_not_payable_online"
+
+    # ...and the order must remain unpaid afterwards.
+    resp = client.get(f"/api/v1/orders/{order['id']}", headers=_auth(customer_token))
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["payment_status"] == "pending"
+    assert resp.json()["payments"][0]["status"] == "initiated"

@@ -118,6 +118,14 @@ def confirm_payment(
     payment = next((p for p in order.payments if p.status == "initiated"), None)
     if payment is None:
         raise conflict("This order has no pending payment", code="payment_not_pending")
+    if payment.method == "cod":
+        # Cash on delivery is settled in cash at the door — the online
+        # (simulated) pay endpoint must never flip it to "paid".
+        raise conflict(
+            "Cash-on-delivery orders are paid in cash at delivery and "
+            "cannot be paid online",
+            code="cod_not_payable_online",
+        )
     payment.status = "success"
     payment.paid_at = utcnow()
     order.payment_status = "paid"
