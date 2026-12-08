@@ -1,0 +1,171 @@
+"""Checkout: cart → parent order → per-vendor sub-orders → commissions.
+
+One transaction does all of it:
+1. Read the customer's cart; prices are read LIVE from product_prices
+   (own platform) at this moment and frozen into order_items.
+2. Validate every line: product still sellable (approved vendor, active,
+   own-platform price exists) and enough stock.
+3. Decrement stock with a conditional UPDATE (stock_qty >= qty) so two
+   simultaneous checkouts cannot oversell — the rowcount is the guard.
+4. Group lines by vendor → one vendor_sub_orders row per vendor, with
+   commission from that vendor's rate, plus the matching commissions
+   ledger row.
+5. Create the payments row (mock gateway, status 'initiated') and clear
+   the cart.
+
+Reconciliation invariant (asserted in tests, REVIEW probe 6):
+    order.total_amount == sum(sub_order.subtotal)
+    sub_order.commission_amount + sub_order.vendor_payout == subtotal
+"""
+
+import secrets
+from collections import defaultdict
+from decimal import Decimal
+
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, selectinload
+
+from ..core.errors import bad_request, conflict
+from ..models.catalog import Inventory, Product
+from ..models.common import utcnow
+from ..models.orders import (
+    Cart,
+    Commission,
+    Order,
+    OrderItem,
+    Payment,
+    VendorSubOrder,
+)
+from ..schemas.commerce import AddressIn
+from .pricing import commission_for, is_sellable, money, own_platform_price
+
+
+def place_order(
+    db: Session, user, address: AddressIn, payment_method: str
+) -> Order:
+    cart = db.scalar(
+        select(Cart)
+        .where(Cart.user_id == user.id)
+        .options(selectinload(Cart.items))
+    )
+    if cart is None or not cart.items:
+        raise bad_request("Your cart is empty", code="cart_empty")
+
+    # -- Validate + price every line (prices read live, frozen below). --
+    lines: list[tuple[Product, int, Decimal]] = []
+    for item in cart.items:
+        product = db.scalar(
+            select(Product)
+            .where(Product.id == item.product_id)
+            .options(selectinload(Product.vendor), selectinload(Product.inventory))
+        )
+        if product is None or not is_sellable(product):
+            raise bad_request(
+                f"'{item.product_id}' is not available for purchase",
+                code="product_not_sellable",
+            )
+        price_row = own_platform_price(db, product.id)
+        if price_row is None or not price_row.in_stock:
+            raise bad_request(
+                f"'{product.name}' is not available for purchase",
+                code="product_not_sellable",
+            )
+        stock = product.inventory.stock_qty if product.inventory else 0
+        if stock < item.qty:
+            raise conflict(
+                f"Only {stock} unit(s) of '{product.name}' left in stock",
+                code="insufficient_stock",
+            )
+        lines.append((product, item.qty, price_row.price))
+
+    # -- Decrement stock with a conditional update (race guard). --
+    for product, qty, _ in lines:
+        result = db.execute(
+            update(Inventory)
+            .where(
+                Inventory.product_id == product.id,
+                Inventory.stock_qty >= qty,
+            )
+            .values(stock_qty=Inventory.stock_qty - qty)
+        )
+        if result.rowcount != 1:
+            db.rollback()
+            raise conflict(
+                f"'{product.name}' went out of stock during checkout",
+                code="insufficient_stock",
+            )
+
+    # -- Group by vendor and split. --
+    by_vendor: dict[object, list[tuple[Product, int, Decimal]]] = defaultdict(list)
+    for product, qty, unit_price in lines:
+        by_vendor[product.vendor_id].append((product, qty, unit_price))
+
+    total = money(sum((qty * price for _, qty, price in lines), Decimal("0")))
+    order = Order(
+        user_id=user.id,
+        status="placed",
+        total_amount=total,
+        payment_status="pending",
+        address_snapshot=address.model_dump(),
+        placed_at=utcnow(),
+    )
+    db.add(order)
+    db.flush()  # order.id for the children
+
+    for vendor_id, vendor_lines in by_vendor.items():
+        vendor = vendor_lines[0][0].vendor
+        subtotal = money(
+            sum((qty * price for _, qty, price in vendor_lines), Decimal("0"))
+        )
+        commission = commission_for(subtotal, vendor.commission_rate)
+        payout = money(subtotal - commission)
+        sub_order = VendorSubOrder(
+            order_id=order.id,
+            vendor_id=vendor_id,
+            subtotal=subtotal,
+            commission_amount=commission,
+            vendor_payout=payout,
+            status="placed",
+        )
+        db.add(sub_order)
+        db.flush()
+        for product, qty, unit_price in vendor_lines:
+            db.add(
+                OrderItem(
+                    order_id=order.id,
+                    sub_order_id=sub_order.id,
+                    product_id=product.id,
+                    qty=qty,
+                    unit_price=unit_price,  # frozen at purchase time
+                    line_total=money(qty * unit_price),
+                )
+            )
+        db.add(
+            Commission(
+                sub_order_id=sub_order.id,
+                vendor_id=vendor_id,
+                rate_applied=vendor.commission_rate,
+                gross_amount=subtotal,
+                commission_amount=commission,
+                payout_amount=payout,
+                settled=False,
+            )
+        )
+
+    # Mock payment row — status flips only via POST /orders/{id}/pay,
+    # which is a SIMULATED confirmation (no real gateway exists).
+    db.add(
+        Payment(
+            order_id=order.id,
+            method=payment_method,
+            amount=total,
+            status="initiated",
+            provider_ref=f"MOCK-{secrets.token_hex(4).upper()}",
+        )
+    )
+
+    # Clear the cart (items cascade with the cart row's relationship).
+    cart.items.clear()
+    db.commit()
+    db.refresh(order)
+    return order

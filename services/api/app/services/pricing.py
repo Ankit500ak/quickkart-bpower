@@ -1,0 +1,59 @@
+"""Money math + catalog price lookups shared by cart, checkout and vendor
+routes.
+
+Money rules (stated once, used everywhere — see REVIEW probe 6):
+- All money is Decimal, quantised to 2 places with ROUND_HALF_UP.
+- Commission is computed PER SUB-ORDER (per vendor), never per item and
+  never on the parent total, so the split always reconciles:
+      commission = round(subtotal * rate / 100)
+      payout     = subtotal - commission
+      order.total == sum(subtotals)
+      sum(commissions) + sum(payouts) == order.total
+"""
+
+from decimal import ROUND_HALF_UP, Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..models.catalog import Platform, Product, ProductPrice
+
+TWO_PLACES = Decimal("0.01")
+
+
+def money(value: Decimal) -> Decimal:
+    return Decimal(value).quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
+
+
+def commission_for(subtotal: Decimal, rate_pct: Decimal) -> Decimal:
+    """Commission for one vendor sub-order, rounded per sub-order."""
+    return money(subtotal * rate_pct / Decimal("100"))
+
+
+def own_platform(db: Session) -> Platform | None:
+    """The marketplace's own platform row (QuickKart) — the non-external
+    platform whose prices are the selling prices."""
+    return db.scalar(select(Platform).where(Platform.is_external.is_(False)))
+
+
+def own_platform_price(db: Session, product_id) -> ProductPrice | None:
+    platform = own_platform(db)
+    if platform is None:
+        return None
+    return db.scalar(
+        select(ProductPrice).where(
+            ProductPrice.product_id == product_id,
+            ProductPrice.platform_id == platform.id,
+        )
+    )
+
+
+def is_sellable(product: Product) -> bool:
+    """A product can be bought only if it is active, belongs to an
+    APPROVED vendor, and (checked separately) has an own-platform price.
+    This is the server-side marketplace gate (REVIEW probe 7)."""
+    return bool(
+        product.is_active
+        and product.vendor is not None
+        and product.vendor.status == "approved"
+    )
