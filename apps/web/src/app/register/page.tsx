@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth";
 
-const inputCls =
-  "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900";
+const inputCls = "input w-full";
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -39,16 +38,17 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-6 py-14">
-      <h1 className="text-3xl font-bold">Create an account</h1>
-      <p className="mt-2 text-sm text-neutral-500">
-        Vendor accounts start as <strong>pending</strong> — an admin must
-        approve the store before its products can be sold. That gate is
-        enforced by the API, not just hidden in the UI.
-      </p>
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+    <main className="mx-auto max-w-md px-4 py-14 sm:px-6">
+      <div className="card p-6 sm:p-8">
+        <h1 className="text-3xl font-bold tracking-tight">Create an account</h1>
+        <p className="mt-2 text-sm text-neutral-500">
+          Vendor accounts start as <strong>pending</strong> — an admin must
+          approve the store before its products can be sold. That gate is
+          enforced by the API, not just hidden in the UI.
+        </p>
+        <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
-          <label className="text-sm font-medium" htmlFor="name">
+          <label className="label" htmlFor="name">
             Full name
           </label>
           <input
@@ -60,7 +60,7 @@ export default function RegisterPage() {
           />
         </div>
         <div>
-          <label className="text-sm font-medium" htmlFor="email">
+          <label className="label" htmlFor="email">
             Email
           </label>
           <input
@@ -73,7 +73,7 @@ export default function RegisterPage() {
           />
         </div>
         <div>
-          <label className="text-sm font-medium" htmlFor="password">
+          <label className="label" htmlFor="password">
             Password (min 6 characters)
           </label>
           <input
@@ -87,7 +87,7 @@ export default function RegisterPage() {
           />
         </div>
         <div>
-          <label className="text-sm font-medium" htmlFor="role">
+          <label className="label" htmlFor="role">
             Account type
           </label>
           <select
@@ -102,7 +102,7 @@ export default function RegisterPage() {
         </div>
         {role === "vendor" && (
           <div>
-            <label className="text-sm font-medium" htmlFor="store">
+            <label className="label" htmlFor="store">
               Store name
             </label>
             <input
@@ -115,24 +115,23 @@ export default function RegisterPage() {
           </div>
         )}
         {error && (
-          <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {error}
-          </p>
+          <p className="alert-error">{error}</p>
         )}
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-emerald-600 px-5 py-2.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="btn-primary w-full"
         >
           {busy ? "Creating…" : "Create account"}
         </button>
-      </form>
-      <p className="mt-4 text-sm text-neutral-500">
-        Already registered?{" "}
-        <Link href="/login" className="text-emerald-700 underline">
-          Log in
-        </Link>
-      </p>
+        </form>
+        <p className="mt-4 text-sm text-neutral-500">
+          Already registered?{" "}
+          <Link href="/login" className="font-medium text-emerald-700 underline">
+            Log in
+          </Link>
+        </p>
+      </div>
     </main>
   );
 }

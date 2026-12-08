@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import PriceRows from "@/components/PriceRows";
+import ProductTile from "@/components/ProductTile";
 import { api, type CompareProduct } from "@/lib/api";
 import { inr } from "@/lib/format";
 
@@ -21,40 +22,48 @@ export default function CompareDetailPage() {
 
   if (error) {
     return (
-      <main className="mx-auto max-w-3xl px-6 py-10">
-        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
-        <Link href="/compare" className="mt-4 inline-block text-emerald-700">
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+        <p className="alert-error">{error}</p>
+        <Link href="/compare" className="mt-4 inline-block font-medium text-emerald-700">
           ← Back to comparison
         </Link>
       </main>
     );
   }
   if (!product) {
-    return <main className="mx-auto max-w-3xl px-6 py-10">Loading…</main>;
+    return <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">Loading…</main>;
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <Link href="/compare" className="text-sm text-emerald-700">
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <Link href="/compare" className="text-sm font-medium text-emerald-700">
         ← Back to comparison
       </Link>
-      <h1 className="mt-3 text-3xl font-bold">{product.name}</h1>
-      <p className="mt-1 text-neutral-500">
-        {[product.brand, product.quantity_label, product.category]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {product.lowest_price !== null && (
-        <p className="mt-4 text-lg">
-          Best available price:{" "}
-          <span className="font-bold text-emerald-700">
-            {inr(product.lowest_price)}
-          </span>
-        </p>
-      )}
-      <div className="mt-6 rounded-xl border border-neutral-200 p-5 dark:border-neutral-800">
+      <div className="mt-4 flex flex-wrap items-start gap-5">
+        <div className="w-36 shrink-0">
+          <ProductTile
+            name={product.name}
+            quantityLabel={product.quantity_label}
+          />
+        </div>
+        <div className="min-w-52 flex-1">
+          <h1 className="text-3xl font-bold tracking-tight">{product.name}</h1>
+          <p className="mt-1 text-neutral-500">
+            {[product.brand, product.quantity_label, product.category]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {product.lowest_price !== null && (
+            <p className="mt-4 inline-flex items-baseline gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900">
+              <span className="text-sm text-neutral-500">Best available price</span>
+              <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+                {inr(product.lowest_price)}
+              </span>
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="card mt-6 p-5">
         <PriceRows prices={product.prices} />
       </div>
       <p className="mt-6 text-sm text-neutral-500">

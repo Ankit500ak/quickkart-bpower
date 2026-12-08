@@ -24,20 +24,20 @@ export default function BestPriceBoard({ limit = 6 }: { limit?: number }) {
   if (rows.length === 0) return null;
 
   return (
-    <section>
+    <section className="card p-5 sm:p-6">
       <h2 className="text-xl font-semibold">Best-price board</h2>
       <p className="mt-1 text-sm text-neutral-500">
         Lowest available price per product across Blinkit, Zepto and
         QuickKart (snapshot data — see each product for fetch times).
       </p>
-      <ul className="mt-4 divide-y divide-neutral-100 rounded-lg border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+      <ul className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">
         {rows.map((r) => {
           const best = r.prices.find((p) => p.is_lowest);
           return (
             <li key={r.product_id}>
               <Link
                 href={`/compare/${r.product_id}`}
-                className="flex flex-wrap items-baseline gap-x-3 px-4 py-3 hover:bg-neutral-50 dark:hover:bg-neutral-900"
+                className="-mx-2 flex flex-wrap items-baseline gap-x-3 rounded-lg px-2 py-3 transition hover:bg-emerald-50/60 dark:hover:bg-neutral-800/60"
               >
                 <span className="font-medium">
                   {r.name}
@@ -45,13 +45,11 @@ export default function BestPriceBoard({ limit = 6 }: { limit?: number }) {
                     {r.quantity_label}
                   </span>
                 </span>
-                <span className="ml-auto font-semibold text-emerald-700">
+                <span className="ml-auto font-bold text-emerald-700 dark:text-emerald-400">
                   {inr(r.lowest_price)}
                 </span>
                 {best && (
-                  <span className="text-sm text-neutral-500">
-                    on {best.platform}
-                  </span>
+                  <span className="pill pill-neutral">on {best.platform}</span>
                 )}
               </Link>
             </li>

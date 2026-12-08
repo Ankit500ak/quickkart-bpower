@@ -20,11 +20,11 @@ export default function OrdersPage() {
     }
   }, [user]);
 
-  if (loading) return <main className="mx-auto max-w-4xl px-6 py-10">Loading…</main>;
+  if (loading) return <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">Loading…</main>;
   if (!user || user.role !== "customer") {
     return (
-      <main className="mx-auto max-w-4xl px-6 py-10">
-        <h1 className="text-3xl font-bold">Your orders</h1>
+      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <h1 className="text-3xl font-bold tracking-tight">Your orders</h1>
         <p className="mt-3 text-neutral-600 dark:text-neutral-400">
           Please{" "}
           <Link href="/login" className="text-emerald-700 underline">
@@ -37,12 +37,10 @@ export default function OrdersPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <h1 className="text-3xl font-bold">Your orders</h1>
+    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <h1 className="text-3xl font-bold tracking-tight">Your orders</h1>
       {error && (
-        <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
+        <p className="alert-error mt-4">{error}</p>
       )}
       {orders === null ? (
         <p className="mt-6 text-neutral-500">Loading orders…</p>
@@ -56,14 +54,11 @@ export default function OrdersPage() {
       ) : (
         <ul className="mt-6 space-y-5">
           {orders.map((o) => (
-            <li
-              key={o.id}
-              className="rounded-xl border border-neutral-200 p-5 dark:border-neutral-800"
-            >
+            <li key={o.id} className="card p-5">
               <OrderDetail order={o} />
               <Link
                 href={`/orders/${o.id}`}
-                className="mt-3 inline-block text-sm text-emerald-700 underline"
+                className="mt-3 inline-block text-sm font-medium text-emerald-700 underline"
               >
                 Open order
               </Link>

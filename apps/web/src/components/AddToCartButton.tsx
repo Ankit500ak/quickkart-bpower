@@ -52,7 +52,7 @@ export default function AddToCartButton({
       <button
         onClick={onClick}
         disabled={disabled || state === "busy"}
-        className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+        className="btn-primary px-4 py-2"
       >
         {state === "busy" ? "Adding…" : label}
       </button>

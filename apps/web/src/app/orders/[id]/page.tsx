@@ -36,46 +36,45 @@ export default function OrderDetailPage() {
 
   if (error && !order) {
     return (
-      <main className="mx-auto max-w-3xl px-6 py-10">
-        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
-        <Link href="/orders" className="mt-4 inline-block text-emerald-700">
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+        <p className="alert-error">{error}</p>
+        <Link href="/orders" className="mt-4 inline-block font-medium text-emerald-700">
           ← Back to orders
         </Link>
       </main>
     );
   }
   if (!order) {
-    return <main className="mx-auto max-w-3xl px-6 py-10">Loading…</main>;
+    return <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">Loading…</main>;
   }
 
   const needsPay = order.payments.some((p) => p.status === "initiated");
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <Link href="/orders" className="text-sm text-emerald-700">
+    <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <Link href="/orders" className="text-sm font-medium text-emerald-700">
         ← Back to orders
       </Link>
-      <h1 className="mt-3 text-3xl font-bold">Order detail</h1>
-      <div className="mt-5 rounded-xl border border-neutral-200 p-5 dark:border-neutral-800">
+      <h1 className="mt-3 text-3xl font-bold tracking-tight">Order detail</h1>
+      <div className="card mt-5 p-5">
         <OrderDetail order={order} />
       </div>
       {error && (
-        <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
+        <p className="alert-error mt-4">{error}</p>
       )}
       {needsPay && (
-        <div className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
-          <p className="font-medium">Payment pending — simulated gateway</p>
+        <div className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/30">
+          <p className="flex flex-wrap items-center gap-2 font-semibold">
+            Payment pending — simulated gateway
+            <span className="pill bg-amber-500 text-white">SIMULATED</span>
+          </p>
           <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
             No real money moves; this confirms the mock payment record.
           </p>
           <button
             onClick={pay}
             disabled={busy}
-            className="mt-3 rounded-lg bg-emerald-600 px-5 py-2.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="btn-primary mt-3"
           >
             {busy ? "Processing…" : `Pay ${inr(order.total_amount)} (simulated)`}
           </button>

@@ -12,10 +12,8 @@ import {
 import { useAuth } from "@/lib/auth";
 import { inr } from "@/lib/format";
 
-const inputCls =
-  "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900";
-const smallInputCls =
-  "w-24 rounded-md border border-neutral-300 px-2 py-1 text-sm dark:border-neutral-700 dark:bg-neutral-900";
+const inputCls = "input w-full";
+const smallInputCls = "input w-24 px-2 py-1";
 
 interface FormState {
   name: string;
@@ -171,11 +169,11 @@ export default function VendorProductsPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  if (loading) return <main className="mx-auto max-w-5xl px-6 py-10">Loading…</main>;
+  if (loading) return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">Loading…</main>;
   if (!user || user.role !== "vendor") {
     return (
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <h1 className="text-3xl font-bold">Vendor panel</h1>
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <h1 className="text-3xl font-bold tracking-tight">Vendor panel</h1>
         <p className="mt-3 text-neutral-600 dark:text-neutral-400">
           Please{" "}
           <Link href="/login" className="text-emerald-700 underline">
@@ -188,28 +186,40 @@ export default function VendorProductsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <h1 className="text-3xl font-bold">Vendor panel</h1>
+    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <h1 className="text-3xl font-bold tracking-tight">Vendor panel</h1>
 
       {profile && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-neutral-200 px-5 py-4 dark:border-neutral-800">
-          <span className="text-lg font-semibold">{profile.store_name}</span>
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-              profile.status === "approved"
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-            }`}
-          >
-            {profile.status}
-          </span>
-          <span className="text-sm text-neutral-500">
-            commission {Number(profile.commission_rate)}% · {profile.owner_email}
-          </span>
+        <div className="card mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
+          <div>
+            <p className="text-xs font-medium tracking-wide text-neutral-400 uppercase">
+              Store
+            </p>
+            <p className="text-lg font-semibold">{profile.store_name}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium tracking-wide text-neutral-400 uppercase">
+              Status
+            </p>
+            <span
+              className={`pill mt-0.5 ${
+                profile.status === "approved" ? "pill-green" : "pill-amber"
+              }`}
+            >
+              {profile.status}
+            </span>
+          </div>
+          <div>
+            <p className="text-xs font-medium tracking-wide text-neutral-400 uppercase">
+              Commission
+            </p>
+            <p className="font-semibold">{Number(profile.commission_rate)}%</p>
+          </div>
+          <p className="ml-auto text-sm text-neutral-500">{profile.owner_email}</p>
         </div>
       )}
       {profile && profile.status !== "approved" && (
-        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+        <p className="alert-warn mt-4">
           Your store is <strong>{profile.status}</strong>. The API enforces
           the approval gate server-side: creating or editing products will
           return HTTP 403 until an admin approves the store — try it and
@@ -218,17 +228,13 @@ export default function VendorProductsPage() {
       )}
 
       {error && (
-        <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-          {error}
-        </p>
+        <p className="alert-error mt-4">{error}</p>
       )}
       {notice && (
-        <p className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-          {notice}
-        </p>
+        <p className="alert-success mt-4">{notice}</p>
       )}
 
-      <section className="mt-8 rounded-xl border border-neutral-200 p-5 dark:border-neutral-800">
+      <section className="card mt-8 p-5 sm:p-6">
         <h2 className="text-xl font-semibold">
           {editingId ? "Edit product" : "Add a product"}
         </h2>
@@ -237,7 +243,7 @@ export default function VendorProductsPage() {
           className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
           <div>
-            <label className="text-sm font-medium">Name *</label>
+            <label className="label">Name *</label>
             <input
               required
               value={form.name}
@@ -246,7 +252,7 @@ export default function VendorProductsPage() {
             />
           </div>
           <div>
-            <label className="text-sm font-medium">Brand</label>
+            <label className="label">Brand</label>
             <input
               value={form.brand}
               onChange={(e) => setForm({ ...form, brand: e.target.value })}
@@ -254,7 +260,7 @@ export default function VendorProductsPage() {
             />
           </div>
           <div>
-            <label className="text-sm font-medium">Category</label>
+            <label className="label">Category</label>
             <select
               value={form.category_id}
               onChange={(e) =>
@@ -271,7 +277,7 @@ export default function VendorProductsPage() {
             </select>
           </div>
           <div>
-            <label className="text-sm font-medium">Pack size</label>
+            <label className="label">Pack size</label>
             <div className="flex gap-2">
               <input
                 type="number"
@@ -300,7 +306,7 @@ export default function VendorProductsPage() {
             </div>
           </div>
           <div>
-            <label className="text-sm font-medium">Price (₹) *</label>
+            <label className="label">Price (₹) *</label>
             <input
               type="number"
               min="0"
@@ -312,7 +318,7 @@ export default function VendorProductsPage() {
             />
           </div>
           <div>
-            <label className="text-sm font-medium">MRP (₹)</label>
+            <label className="label">MRP (₹)</label>
             <input
               type="number"
               min="0"
@@ -323,7 +329,7 @@ export default function VendorProductsPage() {
             />
           </div>
           <div>
-            <label className="text-sm font-medium">Stock qty</label>
+            <label className="label">Stock qty</label>
             <input
               type="number"
               min="0"
@@ -338,7 +344,7 @@ export default function VendorProductsPage() {
             <button
               type="submit"
               disabled={busy}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="btn-primary px-4 py-2"
             >
               {busy ? "Saving…" : editingId ? "Save changes" : "Add product"}
             </button>
@@ -349,7 +355,7 @@ export default function VendorProductsPage() {
                   setEditingId(null);
                   setForm(EMPTY_FORM);
                 }}
-                className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700"
+                className="btn-outline px-4 py-2"
               >
                 Cancel
               </button>
@@ -365,9 +371,9 @@ export default function VendorProductsPage() {
         ) : products.length === 0 ? (
           <p className="mt-3 text-neutral-500">No products yet.</p>
         ) : (
-          <div className="mt-4 overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
+          <div className="card mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-900">
+              <thead className="bg-neutral-50 text-neutral-500 dark:bg-neutral-800/60">
                 <tr>
                   <th className="px-4 py-3 font-medium">Product</th>
                   <th className="px-4 py-3 font-medium">Category</th>
@@ -379,7 +385,7 @@ export default function VendorProductsPage() {
               </thead>
               <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
                 {products.map((p) => (
-                  <tr key={p.id}>
+                  <tr key={p.id} className="transition hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40">
                     <td className="px-4 py-3">
                       <span className="font-medium">{p.name}</span>
                       <span className="block text-xs text-neutral-400">
@@ -426,31 +432,33 @@ export default function VendorProductsPage() {
                       {p.stock_qty !== null &&
                         p.low_stock_threshold !== null &&
                         p.stock_qty <= p.low_stock_threshold && (
-                          <span className="ml-2 text-xs font-medium text-amber-600">
-                            low stock
-                          </span>
+                          <span className="pill pill-amber ml-2">low stock</span>
                         )}
                     </td>
                     <td className="px-4 py-3">
-                      {p.is_active ? "active" : "inactive"}
+                      {p.is_active ? (
+                        <span className="pill pill-green">active</span>
+                      ) : (
+                        <span className="pill pill-neutral">inactive</span>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
                         <button
                           onClick={() => saveRow(p)}
-                          className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                          className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-700"
                         >
                           Save
                         </button>
                         <button
                           onClick={() => startEdit(p)}
-                          className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium dark:border-neutral-700"
+                          className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium transition hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => remove(p)}
-                          className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 dark:border-red-800"
+                          className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950/40"
                         >
                           Delete
                         </button>

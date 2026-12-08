@@ -25,10 +25,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="flex min-h-full flex-col font-sans antialiased">
         <AuthProvider>
           <SiteHeader />
           <div className="flex-1">{children}</div>
+          <footer className="border-t border-neutral-200 bg-white/60 dark:border-neutral-800 dark:bg-neutral-900/60">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-4 text-xs text-neutral-500 sm:px-6">
+              <span className="font-semibold text-neutral-600 dark:text-neutral-400">
+                QuickKart Compare
+              </span>
+              <span>
+                Price-comparison + multi-vendor marketplace demo. Prices are
+                labelled snapshots, payments are simulated — see the repo
+                README.
+              </span>
+            </div>
+          </footer>
         </AuthProvider>
       </body>
     </html>

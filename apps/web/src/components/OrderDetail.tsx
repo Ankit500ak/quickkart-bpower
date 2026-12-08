@@ -1,28 +1,33 @@
 import type { Order } from "@/lib/api";
 import { inr } from "@/lib/format";
 
+function statusPill(status: string) {
+  const s = status.toLowerCase();
+  if (["paid", "success", "delivered", "completed"].includes(s))
+    return "pill pill-green";
+  if (["pending", "initiated", "placed"].includes(s)) return "pill pill-amber";
+  if (["failed", "cancelled", "rejected"].includes(s)) return "pill pill-red";
+  return "pill pill-blue";
+}
+
 /** Shared order rendering: per-vendor split, items with frozen prices,
  * payment state. Used by the history list and the detail page. */
 export default function OrderDetail({ order }: { order: Order }) {
   const addr = order.address_snapshot;
+  const payment = order.payments[0];
   return (
     <div>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <p className="font-semibold">Total {inr(order.total_amount)}</p>
-        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium dark:bg-neutral-800">
-          order: {order.status}
-        </span>
-        <span
-          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-            order.payment_status === "paid"
-              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-          }`}
-        >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-lg font-bold">Total {inr(order.total_amount)}</p>
+        <span className={statusPill(order.status)}>order: {order.status}</span>
+        <span className={statusPill(order.payment_status)}>
           payment: {order.payment_status}
-          {order.payments[0] ? ` (${order.payments[0].method.replace("_", " ")})` : ""}
+          {payment ? ` (${payment.method.replace("_", " ")})` : ""}
         </span>
-        <span className="text-sm text-neutral-400">
+        {payment && payment.method !== "cod" && (
+          <span className="pill bg-amber-500 text-white">SIMULATED</span>
+        )}
+        <span className="ml-auto text-sm text-neutral-400">
           {new Date(order.placed_at).toLocaleString("en-IN")}
         </span>
       </div>
@@ -34,27 +39,41 @@ export default function OrderDetail({ order }: { order: Order }) {
         </p>
       )}
 
-      <ul className="mt-3 space-y-3">
+      <ul className="mt-4 space-y-3">
         {order.sub_orders.map((s) => (
           <li
             key={s.id}
-            className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800"
+            className="rounded-xl border border-neutral-200 bg-neutral-50/50 p-4 dark:border-neutral-800 dark:bg-neutral-800/30"
           >
-            <p className="text-sm font-medium">
-              {s.vendor_store} · subtotal {inr(s.subtotal)} · status {s.status}
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-semibold">{s.vendor_store}</span>
+              <span className={statusPill(s.status)}>{s.status}</span>
+              <span className="ml-auto text-sm font-semibold">
+                subtotal {inr(s.subtotal)}
+              </span>
             </p>
-            <ul className="mt-1 text-sm text-neutral-500">
+            <ul className="mt-2 space-y-1 border-t border-neutral-200/70 pt-2 text-sm text-neutral-600 dark:border-neutral-700/60 dark:text-neutral-400">
               {s.items.map((i) => (
-                <li key={i.product_id}>
-                  {i.name} ({i.quantity_label}) × {i.qty} @ {inr(i.unit_price)}{" "}
-                  = {inr(i.line_total)}
+                <li key={i.product_id} className="flex justify-between gap-3">
+                  <span>
+                    {i.name} ({i.quantity_label}) × {i.qty} @{" "}
+                    {inr(i.unit_price)}
+                  </span>
+                  <span className="font-medium">{inr(i.line_total)}</span>
                 </li>
               ))}
             </ul>
+            <p className="mt-2 flex flex-wrap justify-between gap-2 border-t border-neutral-200/70 pt-2 text-xs text-neutral-400 dark:border-neutral-700/60">
+              <span>
+                commission {Number(s.commission_rate)}% ={" "}
+                {inr(s.commission_amount)}
+              </span>
+              <span>vendor payout {inr(s.vendor_payout)}</span>
+            </p>
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-neutral-400">
+      <p className="mt-3 text-xs text-neutral-400">
         Item prices are frozen at purchase time; later price changes do not
         affect this order.
       </p>

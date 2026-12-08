@@ -6,8 +6,7 @@ import { api, type Cart, type Order } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { inr } from "@/lib/format";
 
-const inputCls =
-  "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900";
+const inputCls = "input w-full";
 
 type Method = "mock_card" | "mock_upi" | "cod";
 
@@ -59,14 +58,14 @@ export default function CheckoutPage() {
     }
   }
 
-  if (loading) return <main className="mx-auto max-w-2xl px-6 py-10">Loading…</main>;
+  if (loading) return <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">Loading…</main>;
   if (!user || user.role !== "customer") {
     return (
-      <main className="mx-auto max-w-2xl px-6 py-10">
-        <h1 className="text-3xl font-bold">Checkout</h1>
+      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+        <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>
         <p className="mt-3 text-neutral-600 dark:text-neutral-400">
           Please{" "}
-          <Link href="/login" className="text-emerald-700 underline">
+          <Link href="/login" className="font-medium text-emerald-700 underline">
             log in as a customer
           </Link>{" "}
           to check out.
@@ -80,29 +79,37 @@ export default function CheckoutPage() {
     const payment = order.payments[0];
     const needsPay = payment && payment.status === "initiated";
     return (
-      <main className="mx-auto max-w-2xl px-6 py-10">
-        <h1 className="text-3xl font-bold">
-          {order.payment_status === "paid" || !needsPay
-            ? "Order placed 🎉"
-            : "Order placed — payment pending"}
-        </h1>
-        <p className="mt-2 text-neutral-600 dark:text-neutral-400">
-          Order total <strong>{inr(order.total_amount)}</strong>, split
-          across {order.sub_orders.length} vendor(s):
-        </p>
-        <ul className="mt-4 space-y-3">
+      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+        <div className="flex items-center gap-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-2xl font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+            ✓
+          </span>
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">
+              {order.payment_status === "paid" || !needsPay
+                ? "Order placed"
+                : "Order placed — payment pending"}
+            </h1>
+            <p className="mt-1 text-neutral-600 dark:text-neutral-400">
+              Order total <strong>{inr(order.total_amount)}</strong>, split
+              across {order.sub_orders.length} vendor(s):
+            </p>
+          </div>
+        </div>
+        <ul className="mt-6 space-y-3">
           {order.sub_orders.map((s) => (
-            <li
-              key={s.id}
-              className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800"
-            >
-              <p className="font-medium">
-                {s.vendor_store} — subtotal {inr(s.subtotal)}
+            <li key={s.id} className="card p-4">
+              <p className="flex flex-wrap items-baseline justify-between gap-2 font-medium">
+                <span>{s.vendor_store}</span>
+                <span className="font-bold">{inr(s.subtotal)}</span>
               </p>
-              <ul className="mt-1 text-sm text-neutral-500">
+              <ul className="mt-2 space-y-1 border-t border-neutral-100 pt-2 text-sm text-neutral-500 dark:border-neutral-800">
                 {s.items.map((i) => (
-                  <li key={i.product_id}>
-                    {i.name} × {i.qty} — {inr(i.line_total)}
+                  <li key={i.product_id} className="flex justify-between gap-3">
+                    <span>
+                      {i.name} × {i.qty}
+                    </span>
+                    <span>{inr(i.line_total)}</span>
                   </li>
                 ))}
               </ul>
@@ -110,15 +117,14 @@ export default function CheckoutPage() {
           ))}
         </ul>
 
-        {error && (
-          <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {error}
-          </p>
-        )}
+        {error && <p className="alert-error mt-4">{error}</p>}
 
         {needsPay ? (
-          <div className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
-            <p className="font-medium">Simulated payment</p>
+          <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/30">
+            <p className="flex flex-wrap items-center gap-2 font-semibold">
+              Simulated payment
+              <span className="pill bg-amber-500 text-white">SIMULATED</span>
+            </p>
             <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
               No real payment gateway is integrated and no money moves.
               This button flips the mock payment record to “success” so the
@@ -127,17 +133,17 @@ export default function CheckoutPage() {
             <button
               onClick={pay}
               disabled={busy}
-              className="mt-3 rounded-lg bg-emerald-600 px-5 py-2.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="btn-primary mt-3"
             >
               {busy ? "Processing…" : `Pay ${inr(order.total_amount)} (simulated)`}
             </button>
           </div>
         ) : (
-          <p className="mt-6 font-medium text-emerald-700">
+          <p className="alert-success mt-6">
             {order.payment_status === "paid"
               ? "Payment recorded (simulated). "
               : "Cash on delivery selected. "}
-            <Link href={`/orders/${order.id}`} className="underline">
+            <Link href={`/orders/${order.id}`} className="font-medium underline">
               View order details
             </Link>
           </p>
@@ -148,12 +154,12 @@ export default function CheckoutPage() {
 
   /* ------------------------------ form step ----------------------------- */
   return (
-    <main className="mx-auto max-w-2xl px-6 py-10">
-      <h1 className="text-3xl font-bold">Checkout</h1>
+    <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+      <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>
       {cart && cart.items.length === 0 && (
         <p className="mt-4 text-neutral-500">
           Your cart is empty.{" "}
-          <Link href="/marketplace" className="text-emerald-700 underline">
+          <Link href="/marketplace" className="font-medium text-emerald-700 underline">
             Add something first
           </Link>
         </p>
@@ -166,7 +172,7 @@ export default function CheckoutPage() {
         </p>
       )}
 
-      <form onSubmit={placeOrder} className="mt-6 space-y-4">
+      <form onSubmit={placeOrder} className="card mt-6 space-y-4 p-5 sm:p-6">
         {(
           [
             ["name", "Full name"],
@@ -177,7 +183,7 @@ export default function CheckoutPage() {
           ] as const
         ).map(([key, label]) => (
           <div key={key}>
-            <label className="text-sm font-medium" htmlFor={key}>
+            <label className="label" htmlFor={key}>
               {label}
             </label>
             <input
@@ -193,47 +199,47 @@ export default function CheckoutPage() {
         ))}
 
         <fieldset>
-          <legend className="text-sm font-medium">Payment method</legend>
-          <div className="mt-2 space-y-2 text-sm">
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="method"
-                checked={method === "mock_card"}
-                onChange={() => setMethod("mock_card")}
-              />
-              Card — <span className="text-neutral-500">simulated, no real gateway</span>
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="method"
-                checked={method === "mock_upi"}
-                onChange={() => setMethod("mock_upi")}
-              />
-              UPI — <span className="text-neutral-500">simulated, no real gateway</span>
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="method"
-                checked={method === "cod"}
-                onChange={() => setMethod("cod")}
-              />
-              Cash on delivery
-            </label>
+          <legend className="label">Payment method</legend>
+          <div className="space-y-2">
+            {(
+              [
+                ["mock_card", "Card", "simulated, no real gateway", true],
+                ["mock_upi", "UPI", "simulated, no real gateway", true],
+                ["cod", "Cash on delivery", "pay in cash when it arrives", false],
+              ] as const
+            ).map(([value, title, note, simulated]) => (
+              <label
+                key={value}
+                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${
+                  method === value
+                    ? "border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500 dark:bg-emerald-950/30"
+                    : "border-neutral-200 hover:border-neutral-300 dark:border-neutral-700"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="method"
+                  checked={method === value}
+                  onChange={() => setMethod(value)}
+                  className="h-4 w-4 accent-emerald-600"
+                />
+                <span className="font-medium">{title}</span>
+                <span className="text-sm text-neutral-500">{note}</span>
+                {simulated && (
+                  <span className="pill bg-amber-500 text-white ml-auto">
+                    SIMULATED
+                  </span>
+                )}
+              </label>
+            ))}
           </div>
         </fieldset>
 
-        {error && (
-          <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {error}
-          </p>
-        )}
+        {error && <p className="alert-error">{error}</p>}
         <button
           type="submit"
           disabled={busy || !cart || cart.items.length === 0}
-          className="w-full rounded-lg bg-emerald-600 px-5 py-2.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="btn-primary w-full"
         >
           {busy ? "Placing order…" : "Place order"}
         </button>

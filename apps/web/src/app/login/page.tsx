@@ -5,8 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth";
 
-const inputCls =
-  "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900";
+const inputCls = "input w-full";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -36,15 +35,16 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-6 py-14">
-      <h1 className="text-3xl font-bold">Log in</h1>
-      <p className="mt-2 text-sm text-neutral-500">
-        Demo accounts use the password <code>demo1234</code> — e.g.{" "}
-        <code>customer@demo.in</code> or <code>vendor@demo.in</code>.
-      </p>
-      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+    <main className="mx-auto max-w-md px-4 py-14 sm:px-6">
+      <div className="card p-6 sm:p-8">
+        <h1 className="text-3xl font-bold tracking-tight">Log in</h1>
+        <p className="mt-2 text-sm text-neutral-500">
+          Demo accounts use the password <code>demo1234</code> — e.g.{" "}
+          <code>customer@demo.in</code> or <code>vendor@demo.in</code>.
+        </p>
+        <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
-          <label className="text-sm font-medium" htmlFor="email">
+          <label className="label" htmlFor="email">
             Email
           </label>
           <input
@@ -57,7 +57,7 @@ export default function LoginPage() {
           />
         </div>
         <div>
-          <label className="text-sm font-medium" htmlFor="password">
+          <label className="label" htmlFor="password">
             Password
           </label>
           <input
@@ -70,24 +70,23 @@ export default function LoginPage() {
           />
         </div>
         {error && (
-          <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {error}
-          </p>
+          <p className="alert-error">{error}</p>
         )}
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-emerald-600 px-5 py-2.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="btn-primary w-full"
         >
           {busy ? "Logging in…" : "Log in"}
         </button>
-      </form>
-      <p className="mt-4 text-sm text-neutral-500">
-        New here?{" "}
-        <Link href="/register" className="text-emerald-700 underline">
-          Create an account
-        </Link>
-      </p>
+        </form>
+        <p className="mt-4 text-sm text-neutral-500">
+          New here?{" "}
+          <Link href="/register" className="font-medium text-emerald-700 underline">
+            Create an account
+          </Link>
+        </p>
+      </div>
     </main>
   );
 }
