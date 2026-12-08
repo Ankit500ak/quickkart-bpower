@@ -1,0 +1,221 @@
+"""Seed demo data: platforms, categories, demo accounts, vendors,
+products, inventory and price snapshots.
+
+Data honesty (see README): prices are *snapshots* loaded by this script —
+`source` says where each row came from and `fetched_at` is the actual time
+this script ran. Nothing here pretends to be a live scrape.
+
+Includes the assignment brief's five sample products at the brief's exact
+prices (Amul Milk 500ml 34/32, Tata Salt 1kg 28/26, Aashirvaad Atta 5kg
+265/259, Fortune Oil 1L 145/149, Maggi 70g 14/15 on Blinkit/Zepto), plus
+staples, our own marketplace (QuickKart) as a third platform, two approved
+vendors, and one pending vendor for the admin approval demo.
+
+Usage:
+    python -m app.db.init_db && python -m app.seed.seed_data
+"""
+
+from datetime import datetime, timezone
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..core.security import hash_password
+from ..db.base import SessionLocal
+from ..models.catalog import Category, Inventory, Platform, Product, ProductPrice
+from ..models.jobs import PriceFetchJob
+from ..models.users import User, Vendor
+
+DEMO_PASSWORD = "demo1234"
+
+# (name, brand, category_slug, qty_value, unit, vendor_key, stock,
+#  {platform: (price, mrp, in_stock)})
+PRODUCTS = [
+    # --- The brief's five sample products, at the brief's exact prices ---
+    ("Amul Taaza Toned Milk", "Amul", "dairy-eggs", 500, "ml", "fresh", 50,
+     {"Blinkit": (34, 38, True), "Zepto": (32, 38, True), "QuickKart": (33, 38, True)}),
+    ("Tata Salt", "Tata", "staples-grains", 1000, "g", "daily", 100,
+     {"Blinkit": (28, 30, True), "Zepto": (26, 30, True), "QuickKart": (27, 30, True)}),
+    ("Aashirvaad Shudh Chakki Atta", "Aashirvaad", "staples-grains", 5000, "g", "daily", 40,
+     {"Blinkit": (265, 299, True), "Zepto": (259, 299, True), "QuickKart": (262, 299, True)}),
+    ("Fortune Sun Lite Sunflower Oil", "Fortune", "oils-ghee", 1000, "ml", "daily", 60,
+     {"Blinkit": (145, 160, True), "Zepto": (149, 160, True), "QuickKart": (142, 160, True)}),
+    ("Maggi Masala Noodles", "Maggi", "snacks-instant", 70, "g", "daily", 200,
+     {"Blinkit": (14, 14, True), "Zepto": (15, 15, True), "QuickKart": (14, 14, True)}),
+    # --- Additional staples ---
+    ("Amul Curd", "Amul", "dairy-eggs", 400, "g", "fresh", 40,
+     {"Blinkit": (35, 40, True), "Zepto": (33, 40, True), "QuickKart": (34, 40, True)}),
+    ("Amul Butter", "Amul", "dairy-eggs", 100, "g", "fresh", 35,
+     {"Blinkit": (58, 62, True), "Zepto": (56, 62, True), "QuickKart": (57, 62, True)}),
+    ("Farm Eggs", "Farm Fresh", "dairy-eggs", 12, "pc", "fresh", 30,
+     {"Blinkit": (84, 96, True), "Zepto": (90, 96, False), "QuickKart": (86, 96, True)}),
+    ("India Gate Basmati Rice", "India Gate", "staples-grains", 1000, "g", "daily", 45,
+     {"Blinkit": (145, 175, True), "Zepto": (139, 175, True), "QuickKart": (142, 175, True)}),
+    ("Tata Sampann Toor Dal", "Tata Sampann", "staples-grains", 1000, "g", "daily", 55,
+     {"Blinkit": (165, 189, True), "Zepto": (159, 189, True), "QuickKart": (162, 189, True)}),
+    ("Madhur Sugar", "Madhur", "staples-grains", 1000, "g", "daily", 80,
+     {"Blinkit": (45, 50, True), "Zepto": (44, 50, True), "QuickKart": (45, 50, True)}),
+    ("Onion", "Local", "fresh-produce", 1000, "g", "fresh", 70,
+     {"Blinkit": (32, 40, True), "Zepto": (29, 40, True), "QuickKart": (30, 40, True)}),
+    ("Potato", "Local", "fresh-produce", 1000, "g", "fresh", 90,
+     {"Blinkit": (28, 35, True), "Zepto": (30, 35, True), "QuickKart": (27, 35, True)}),
+    ("Robusta Banana", "Local", "fresh-produce", 6, "pc", "fresh", 25,
+     {"Blinkit": (48, 60, True), "Zepto": (45, 60, True), "QuickKart": (46, 60, True)}),
+    ("Nescafe Classic Instant Coffee", "Nescafe", "snacks-instant", 45, "g", "daily", 65,
+     {"Blinkit": (145, 160, True), "Zepto": (140, 160, True), "QuickKart": (143, 160, True)}),
+]
+
+# Pending vendor's products: exist in the catalog but carry no prices and
+# are not sellable until an admin approves the vendor.
+PENDING_PRODUCTS = [
+    ("Tomato", "Local", "fresh-produce", 500, "g", 20),
+    ("Spinach", "Local", "fresh-produce", 250, "g", 15),
+]
+
+CATEGORIES = [
+    ("Dairy & Eggs", "dairy-eggs"),
+    ("Staples & Grains", "staples-grains"),
+    ("Oils & Ghee", "oils-ghee"),
+    ("Fresh Produce", "fresh-produce"),
+    ("Snacks & Instant Foods", "snacks-instant"),
+]
+
+
+def _make_user(db: Session, name: str, email: str, role: str) -> User:
+    user = User(
+        name=name,
+        email=email,
+        password_hash=hash_password(DEMO_PASSWORD),
+        role=role,
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def seed(db: Session) -> dict:
+    if db.scalar(select(User).where(User.email == "admin@demo.in")):
+        return {"skipped": True}
+
+    now = datetime.now(timezone.utc)
+
+    platforms = {
+        "Blinkit": Platform(name="Blinkit", base_url="https://www.blinkit.com", is_external=True),
+        "Zepto": Platform(name="Zepto", base_url="https://www.zepto.com", is_external=True),
+        "QuickKart": Platform(name="QuickKart", base_url=None, is_external=False),
+    }
+    db.add_all(platforms.values())
+
+    categories = {
+        slug: Category(name=name, slug=slug) for name, slug in CATEGORIES
+    }
+    db.add_all(categories.values())
+
+    _make_user(db, "Demo Admin", "admin@demo.in", "admin")
+    _make_user(db, "Demo Customer", "customer@demo.in", "customer")
+
+    vendor_users = {
+        "fresh": _make_user(db, "Fresh Farms Owner", "vendor@demo.in", "vendor"),
+        "daily": _make_user(db, "Daily Needs Owner", "vendor2@demo.in", "vendor"),
+        "green": _make_user(db, "Green Basket Owner", "vendor3@demo.in", "vendor"),
+    }
+    vendors = {
+        "fresh": Vendor(
+            user_id=vendor_users["fresh"].id, store_name="Fresh Farms Daily",
+            description="Dairy, eggs and fresh produce.", status="approved",
+            commission_rate=Decimal("10.00"), bank_ref="demo-settlement-fresh",
+        ),
+        "daily": Vendor(
+            user_id=vendor_users["daily"].id, store_name="Daily Needs Store",
+            description="Staples, oils and household groceries.", status="approved",
+            commission_rate=Decimal("12.00"), bank_ref="demo-settlement-daily",
+        ),
+        "green": Vendor(
+            user_id=vendor_users["green"].id, store_name="Green Basket",
+            description="Vegetables — awaiting approval.", status="pending",
+            commission_rate=Decimal("10.00"), bank_ref="demo-settlement-green",
+        ),
+    }
+    db.add_all(vendors.values())
+    db.flush()
+
+    price_count = 0
+    for name, brand, cat_slug, qty, unit, vendor_key, stock, prices in PRODUCTS:
+        product = Product(
+            vendor_id=vendors[vendor_key].id,
+            category_id=categories[cat_slug].id,
+            name=name,
+            brand=brand,
+            quantity_value=Decimal(qty),
+            quantity_unit=unit,
+        )
+        db.add(product)
+        db.flush()
+        db.add(Inventory(product_id=product.id, stock_qty=stock))
+        for platform_name, (price, mrp, in_stock) in prices.items():
+            db.add(
+                ProductPrice(
+                    product_id=product.id,
+                    platform_id=platforms[platform_name].id,
+                    price=Decimal(price),
+                    mrp=Decimal(mrp),
+                    in_stock=in_stock,
+                    source="vendor" if platform_name == "QuickKart" else "seed",
+                    fetched_at=now,
+                )
+            )
+            price_count += 1
+
+    for name, brand, cat_slug, qty, unit, stock in PENDING_PRODUCTS:
+        product = Product(
+            vendor_id=vendors["green"].id,
+            category_id=categories[cat_slug].id,
+            name=name,
+            brand=brand,
+            quantity_value=Decimal(qty),
+            quantity_unit=unit,
+        )
+        db.add(product)
+        db.flush()
+        db.add(Inventory(product_id=product.id, stock_qty=stock))
+
+    # Audit rows for this seed load (the ingestion event the demo runs on).
+    for platform_name in ("Blinkit", "Zepto"):
+        db.add(
+            PriceFetchJob(
+                platform_id=platforms[platform_name].id,
+                status="done",
+                items_found=len(PRODUCTS),
+                items_matched=len(PRODUCTS),
+                started_at=now,
+                finished_at=now,
+            )
+        )
+
+    db.commit()
+    return {
+        "skipped": False,
+        "users": 5,
+        "vendors": 3,
+        "products": len(PRODUCTS) + len(PENDING_PRODUCTS),
+        "prices": price_count,
+        "platforms": 3,
+        "categories": len(CATEGORIES),
+    }
+
+
+def main() -> None:
+    db = SessionLocal()
+    try:
+        result = seed(db)
+        if result.get("skipped"):
+            print("Seed skipped: demo data already present.")
+        else:
+            print(f"Seeded: {result}")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()
