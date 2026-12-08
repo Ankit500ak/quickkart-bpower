@@ -27,7 +27,7 @@ export default function OrdersPage() {
         <h1 className="text-3xl font-bold tracking-tight">Your orders</h1>
         <p className="mt-3 text-neutral-600 dark:text-neutral-400">
           Please{" "}
-          <Link href="/login" className="text-emerald-700 underline">
+          <Link href="/login" className="font-bold text-cart underline">
             log in as a customer
           </Link>{" "}
           to see your order history.
@@ -47,7 +47,7 @@ export default function OrdersPage() {
       ) : orders.length === 0 ? (
         <p className="mt-6 text-neutral-500">
           No orders yet.{" "}
-          <Link href="/marketplace" className="text-emerald-700 underline">
+          <Link href="/marketplace" className="font-bold text-cart underline">
             Shop the marketplace
           </Link>
         </p>
@@ -58,7 +58,7 @@ export default function OrdersPage() {
               <OrderDetail order={o} />
               <Link
                 href={`/orders/${o.id}`}
-                className="mt-3 inline-block text-sm font-medium text-emerald-700 underline"
+                className="mt-3 inline-block text-sm font-medium font-bold text-cart underline"
               >
                 Open order
               </Link>

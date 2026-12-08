@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { CheckIcon } from "@/components/icons";
 import { api, type Cart, type Order } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useCart } from "@/lib/cart";
 import { inr } from "@/lib/format";
 
 const inputCls = "input w-full";
@@ -12,6 +14,7 @@ type Method = "mock_card" | "mock_upi" | "cod";
 
 export default function CheckoutPage() {
   const { user, loading } = useAuth();
+  const { refresh: refreshCart } = useCart();
   const [cart, setCart] = useState<Cart | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
   const [method, setMethod] = useState<Method>("mock_card");
@@ -38,6 +41,8 @@ export default function CheckoutPage() {
     try {
       const placed = await api.checkout({ address, payment_method: method });
       setOrder(placed);
+      // The server cleared the cart — mirror that in the header button.
+      void refreshCart();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed");
     } finally {
@@ -65,7 +70,7 @@ export default function CheckoutPage() {
         <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>
         <p className="mt-3 text-neutral-600 dark:text-neutral-400">
           Please{" "}
-          <Link href="/login" className="font-medium text-emerald-700 underline">
+          <Link href="/login" className="font-medium font-bold text-cart underline">
             log in as a customer
           </Link>{" "}
           to check out.
@@ -81,8 +86,8 @@ export default function CheckoutPage() {
     return (
       <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <div className="flex items-center gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-2xl font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-            ✓
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cart text-white shadow-md">
+            <CheckIcon className="h-6 w-6" />
           </span>
           <div>
             <h1 className="text-3xl font-bold tracking-tight">
@@ -159,7 +164,7 @@ export default function CheckoutPage() {
       {cart && cart.items.length === 0 && (
         <p className="mt-4 text-neutral-500">
           Your cart is empty.{" "}
-          <Link href="/marketplace" className="font-medium text-emerald-700 underline">
+          <Link href="/marketplace" className="font-medium font-bold text-cart underline">
             Add something first
           </Link>
         </p>
@@ -212,7 +217,7 @@ export default function CheckoutPage() {
                 key={value}
                 className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${
                   method === value
-                    ? "border-emerald-500 bg-emerald-50/60 ring-1 ring-emerald-500 dark:bg-emerald-950/30"
+                    ? "border-cart bg-cart-soft ring-1 ring-cart dark:bg-emerald-950/30"
                     : "border-neutral-200 hover:border-neutral-300 dark:border-neutral-700"
                 }`}
               >
@@ -221,7 +226,7 @@ export default function CheckoutPage() {
                   name="method"
                   checked={method === value}
                   onChange={() => setMethod(value)}
-                  className="h-4 w-4 accent-emerald-600"
+                  className="h-4 w-4 accent-cart"
                 />
                 <span className="font-medium">{title}</span>
                 <span className="text-sm text-neutral-500">{note}</span>
@@ -239,7 +244,7 @@ export default function CheckoutPage() {
         <button
           type="submit"
           disabled={busy || !cart || cart.items.length === 0}
-          className="btn-primary w-full"
+          className="btn-cart w-full"
         >
           {busy ? "Placing order…" : "Place order"}
         </button>

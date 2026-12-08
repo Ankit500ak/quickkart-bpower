@@ -39,8 +39,17 @@ export default function RegisterPage() {
 
   return (
     <main className="mx-auto max-w-md px-4 py-14 sm:px-6">
-      <div className="card p-6 sm:p-8">
-        <h1 className="text-3xl font-bold tracking-tight">Create an account</h1>
+      <div className="card overflow-hidden p-0">
+        <div className="flex items-center gap-2.5 bg-brand px-6 py-4">
+          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-cart text-lg font-black text-white italic shadow-sm">
+            Q
+          </span>
+          <span className="text-lg font-black tracking-tight text-ink italic">
+            QuickKart
+          </span>
+        </div>
+        <div className="p-6 sm:p-8">
+        <h1 className="text-2xl font-extrabold tracking-tight">Create an account</h1>
         <p className="mt-2 text-sm text-neutral-500">
           Vendor accounts start as <strong>pending</strong> — an admin must
           approve the store before its products can be sold. That gate is
@@ -127,10 +136,11 @@ export default function RegisterPage() {
         </form>
         <p className="mt-4 text-sm text-neutral-500">
           Already registered?{" "}
-          <Link href="/login" className="font-medium text-emerald-700 underline">
+          <Link href="/login" className="font-bold text-cart underline">
             Log in
           </Link>
         </p>
+        </div>
       </div>
     </main>
   );

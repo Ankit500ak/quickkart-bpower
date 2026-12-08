@@ -24,7 +24,7 @@ export default function CompareDetailPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <p className="alert-error">{error}</p>
-        <Link href="/compare" className="mt-4 inline-block font-medium text-emerald-700">
+        <Link href="/compare" className="mt-4 inline-block font-medium font-bold text-cart">
           ← Back to comparison
         </Link>
       </main>
@@ -36,7 +36,7 @@ export default function CompareDetailPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <Link href="/compare" className="text-sm font-medium text-emerald-700">
+      <Link href="/compare" className="text-sm font-medium font-bold text-cart">
         ← Back to comparison
       </Link>
       <div className="mt-4 flex flex-wrap items-start gap-5">
@@ -74,7 +74,7 @@ export default function CompareDetailPage() {
         in the repo. If this product is sold on QuickKart, you can also{" "}
         <Link
           href={`/marketplace/${product.product_id}`}
-          className="text-emerald-700 underline"
+          className="font-bold text-cart underline"
         >
           buy it in the marketplace
         </Link>

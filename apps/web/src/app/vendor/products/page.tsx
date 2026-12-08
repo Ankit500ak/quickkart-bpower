@@ -176,7 +176,7 @@ export default function VendorProductsPage() {
         <h1 className="text-3xl font-bold tracking-tight">Vendor panel</h1>
         <p className="mt-3 text-neutral-600 dark:text-neutral-400">
           Please{" "}
-          <Link href="/login" className="text-emerald-700 underline">
+          <Link href="/login" className="font-bold text-cart underline">
             log in as a vendor
           </Link>{" "}
           (demo: <code>vendor@demo.in</code> / <code>demo1234</code>).
@@ -446,7 +446,7 @@ export default function VendorProductsPage() {
                       <div className="flex gap-2">
                         <button
                           onClick={() => saveRow(p)}
-                          className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                          className="rounded-md bg-cart px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-cart-deep"
                         >
                           Save
                         </button>

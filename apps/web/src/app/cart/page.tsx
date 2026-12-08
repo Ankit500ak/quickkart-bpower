@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import ProductTile from "@/components/ProductTile";
+import { PackageIcon } from "@/components/icons";
 import { api, type Cart } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useCart } from "@/lib/cart";
 import { inr } from "@/lib/format";
 
 export default function CartPage() {
   const { user, loading } = useAuth();
+  const { applyCart } = useCart();
   const [cart, setCart] = useState<Cart | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -16,9 +19,12 @@ export default function CartPage() {
   const load = useCallback(() => {
     api
       .getCart()
-      .then(setCart)
+      .then((c) => {
+        setCart(c);
+        applyCart(c);
+      })
       .catch((e: Error) => setError(e.message));
-  }, []);
+  }, [applyCart]);
 
   useEffect(() => {
     if (user?.role === "customer") load();
@@ -28,8 +34,12 @@ export default function CartPage() {
     setBusyId(itemId);
     setError(null);
     try {
-      if (qty <= 0) setCart(await api.removeCartItem(itemId));
-      else setCart(await api.updateCartItem(itemId, qty));
+      const next =
+        qty <= 0
+          ? await api.removeCartItem(itemId)
+          : await api.updateCartItem(itemId, qty);
+      setCart(next);
+      applyCart(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not update cart");
     } finally {
@@ -41,10 +51,10 @@ export default function CartPage() {
   if (!user || user.role !== "customer") {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        <h1 className="text-3xl font-bold tracking-tight">Your cart</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight">Your cart</h1>
         <p className="mt-3 text-neutral-600 dark:text-neutral-400">
           Please{" "}
-          <Link href="/login" className="font-medium text-emerald-700 underline">
+          <Link href="/login" className="font-bold text-cart underline">
             log in as a customer
           </Link>{" "}
           to use the cart (demo: <code>customer@demo.in</code> /{" "}
@@ -60,13 +70,19 @@ export default function CartPage() {
   const itemCount = cart.items.reduce((n, i) => n + i.qty, 0);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight">Your cart</h1>
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-extrabold tracking-tight">Your cart</h1>
       {error && <p className="alert-error mt-4">{error}</p>}
       {cart.items.length === 0 ? (
-        <div className="card mt-6 p-8 text-center text-neutral-500">
-          Your cart is empty.{" "}
-          <Link href="/marketplace" className="font-medium text-emerald-700 underline">
+        <div className="card mt-6 rounded-3xl p-10 text-center">
+          <PackageIcon className="mx-auto h-10 w-10 text-neutral-300" />
+          <p className="mt-3 font-semibold text-neutral-700 dark:text-neutral-200">
+            Your cart is empty
+          </p>
+          <p className="mt-1 text-sm text-neutral-500">
+            Add something tasty from the marketplace.
+          </p>
+          <Link href="/marketplace" className="btn-cart mt-5">
             Browse the marketplace
           </Link>
         </div>
@@ -101,20 +117,20 @@ export default function CartPage() {
                     Remove
                   </button>
                 </div>
-                <div className="flex items-center gap-1 rounded-lg border border-neutral-200 p-1 dark:border-neutral-700">
+                <div className="stepper">
                   <button
                     disabled={busyId === item.id}
                     onClick={() => changeQty(item.id, item.qty - 1)}
-                    className="h-7 w-7 rounded-md font-bold transition hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800"
                     aria-label="Decrease quantity"
                   >
                     −
                   </button>
-                  <span className="w-8 text-center font-semibold">{item.qty}</span>
+                  <span className="min-w-6 text-center text-sm font-extrabold">
+                    {item.qty}
+                  </span>
                   <button
                     disabled={busyId === item.id}
                     onClick={() => changeQty(item.id, item.qty + 1)}
-                    className="h-7 w-7 rounded-md font-bold transition hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800"
                     aria-label="Increase quantity"
                   >
                     +
@@ -126,7 +142,7 @@ export default function CartPage() {
               </li>
             ))}
           </ul>
-          <aside className="card p-5 lg:sticky lg:top-24">
+          <aside className="card p-5 lg:sticky lg:top-36">
             <h2 className="text-lg font-semibold">Order summary</h2>
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between">
@@ -148,7 +164,7 @@ export default function CartPage() {
               Prices are read live from the catalog at checkout; the order
               splits per vendor automatically.
             </p>
-            <Link href="/checkout" className="btn-primary mt-4 w-full">
+            <Link href="/checkout" className="btn-cart mt-4 w-full">
               Proceed to checkout
             </Link>
           </aside>

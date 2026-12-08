@@ -35,7 +35,7 @@ export default function MarketplaceDetailPage() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <Link href="/marketplace" className="text-sm font-medium text-emerald-700">
+      <Link href="/marketplace" className="text-sm font-medium font-bold text-cart">
         ← Back to marketplace
       </Link>
       <div className="mt-4 grid gap-6 md:grid-cols-2">
@@ -113,7 +113,7 @@ export default function MarketplaceDetailPage() {
         </div>
         <Link
           href={`/compare/${product.id}`}
-          className="mt-3 inline-block text-sm font-medium text-emerald-700 underline"
+          className="mt-3 inline-block text-sm font-medium font-bold text-cart underline"
         >
           Open the full comparison
         </Link>

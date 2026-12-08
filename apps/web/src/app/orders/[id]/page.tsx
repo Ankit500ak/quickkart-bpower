@@ -38,7 +38,7 @@ export default function OrderDetailPage() {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         <p className="alert-error">{error}</p>
-        <Link href="/orders" className="mt-4 inline-block font-medium text-emerald-700">
+        <Link href="/orders" className="mt-4 inline-block font-medium font-bold text-cart">
           ← Back to orders
         </Link>
       </main>
@@ -52,7 +52,7 @@ export default function OrderDetailPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      <Link href="/orders" className="text-sm font-medium text-emerald-700">
+      <Link href="/orders" className="text-sm font-medium font-bold text-cart">
         ← Back to orders
       </Link>
       <h1 className="mt-3 text-3xl font-bold tracking-tight">Order detail</h1>
