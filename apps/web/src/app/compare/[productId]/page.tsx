@@ -54,9 +54,9 @@ export default function CompareDetailPage() {
               .join(" · ")}
           </p>
           {product.lowest_price !== null && (
-            <p className="mt-4 inline-flex items-baseline gap-2 rounded-xl bg-emerald-50 px-4 py-2.5 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:ring-emerald-900">
+            <p className="mt-4 inline-flex items-baseline gap-2 rounded-xl bg-cart-soft px-4 py-2.5 ring-1 ring-cart/40 dark:bg-emerald-950/40 dark:ring-emerald-900">
               <span className="text-sm text-neutral-500">Best available price</span>
-              <span className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+              <span className="text-2xl font-extrabold text-cart-deep dark:text-emerald-400">
                 {inr(product.lowest_price)}
               </span>
             </p>

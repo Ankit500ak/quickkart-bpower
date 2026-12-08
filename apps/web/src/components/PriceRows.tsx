@@ -9,34 +9,35 @@ const PLATFORM_DOT: Record<string, string> = {
 };
 
 /**
- * Per-platform price rows for one product. The lowest IN-STOCK price is
- * highlighted; out-of-stock rows are shown but never highlighted (the API
- * computes is_lowest with the same rule).
+ * Per-platform price-tag rows for one product. The lowest IN-STOCK
+ * price is the "Best Deal" — tinted green with a filled pill;
+ * out-of-stock rows are shown but never highlighted (the API computes
+ * is_lowest with the same rule).
  */
 export default function PriceRows({ prices }: { prices: PriceOut[] }) {
   if (prices.length === 0) {
     return <p className="text-sm text-neutral-500">No prices recorded yet.</p>;
   }
   return (
-    <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
+    <ul className="space-y-1.5">
       {prices.map((p) => (
         <li
           key={p.platform}
-          className={`-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 ${
+          className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2.5 ${
             p.is_lowest
-              ? "bg-emerald-50 ring-1 ring-emerald-300 dark:bg-emerald-950/40 dark:ring-emerald-800"
-              : ""
+              ? "bg-cart-soft ring-1 ring-cart/50 dark:bg-emerald-950/40 dark:ring-emerald-800"
+              : "bg-neutral-50 ring-1 ring-neutral-100 dark:bg-neutral-800/40 dark:ring-neutral-800"
           } ${!p.in_stock ? "opacity-70" : ""}`}
         >
-          <span className="flex w-28 items-center gap-2 font-medium">
+          <span className="pill bg-white text-neutral-700 shadow-sm dark:bg-neutral-900 dark:text-neutral-200">
             <span
               aria-hidden
-              className={`h-2.5 w-2.5 shrink-0 rounded-full ${PLATFORM_DOT[p.platform] ?? "bg-neutral-400"}`}
+              className={`h-2 w-2 shrink-0 rounded-full ${PLATFORM_DOT[p.platform] ?? "bg-neutral-400"}`}
             />
             {p.platform}
           </span>
           <span
-            className={`text-lg font-bold ${p.is_lowest ? "text-emerald-700 dark:text-emerald-400" : ""}`}
+            className={`text-lg font-extrabold ${p.is_lowest ? "text-cart-deep dark:text-emerald-400" : "text-neutral-800 dark:text-neutral-100"}`}
           >
             {inr(p.price)}
           </span>
@@ -51,17 +52,19 @@ export default function PriceRows({ prices }: { prices: PriceOut[] }) {
             </span>
           )}
           {p.is_lowest && (
-            <span className="pill bg-emerald-600 text-white">
-              Lowest price
+            <span className="pill bg-cart text-white shadow-sm">
+              Best Deal
             </span>
           )}
           {p.in_stock ? (
-            <span className="text-sm text-neutral-500">In stock</span>
+            <span className="text-xs font-medium text-neutral-500">
+              In stock
+            </span>
           ) : (
             <span className="pill pill-red">Out of stock</span>
           )}
           <span className="ml-auto text-xs text-neutral-400">
-            updated {timeAgo(p.fetched_at)} · source: {p.source}
+            updated {timeAgo(p.fetched_at)} · {p.source}
           </span>
         </li>
       ))}

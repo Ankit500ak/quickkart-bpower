@@ -2,9 +2,16 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CartIcon } from "@/components/icons";
 import { api, ApiRequestError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useCart } from "@/lib/cart";
 
+/**
+ * Full-width add-to-cart action for the product detail page (the cards
+ * use AddStepper instead). On success it refreshes the shared cart
+ * context so the header cart button updates immediately.
+ */
 export default function AddToCartButton({
   productId,
   qty = 1,
@@ -17,6 +24,7 @@ export default function AddToCartButton({
   label?: string;
 }) {
   const { user } = useAuth();
+  const cart = useCart();
   const router = useRouter();
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">(
     "idle"
@@ -37,6 +45,7 @@ export default function AddToCartButton({
     setMessage(null);
     try {
       await api.addToCart(productId, qty);
+      await cart.refresh();
       setState("done");
       setMessage("Added — view cart");
     } catch (e) {
@@ -52,15 +61,16 @@ export default function AddToCartButton({
       <button
         onClick={onClick}
         disabled={disabled || state === "busy"}
-        className="btn-primary px-4 py-2"
+        className="btn-cart px-6 py-2.5"
       >
+        <CartIcon className="h-4.5 w-4.5" />
         {state === "busy" ? "Adding…" : label}
       </button>
       {message &&
         (state === "done" ? (
           <button
             onClick={() => router.push("/cart")}
-            className="text-sm font-medium text-emerald-700 underline"
+            className="text-sm font-bold text-cart underline"
           >
             {message}
           </button>
