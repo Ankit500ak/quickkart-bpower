@@ -90,7 +90,7 @@ function CompareInner() {
       </div>
 
       {/* Sticky deals toolbar, tucked under the site header. */}
-      <div className="z-30 mt-5 rounded-2xl border border-neutral-200 bg-[#f6f7f4]/95 p-3 shadow-sm backdrop-blur lg:sticky lg:top-[118px] dark:border-neutral-800 dark:bg-neutral-900/95">
+      <div className="z-30 mt-5 rounded-2xl border border-neutral-200 bg-[#f6f7f4]/95 p-3 shadow-sm backdrop-blur lg:sticky lg:top-[124px] dark:border-neutral-800 dark:bg-neutral-900/95">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-56 flex-1">
             <SearchIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4.5 w-4.5 -translate-y-1/2 text-neutral-400" />
