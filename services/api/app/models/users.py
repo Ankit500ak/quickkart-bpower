@@ -1,0 +1,62 @@
+"""Users and vendor profiles.
+
+One `users` table with a `role` column is the whole RBAC model:
+customer / vendor / admin. A vendor is a user with role='vendor' plus one
+row in `vendors` carrying store details and approval status.
+"""
+
+import uuid
+from decimal import Decimal
+
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Numeric, String, Text, Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from ..db.base import Base
+from .common import TimestampMixin, new_uuid
+
+ROLES = ("customer", "vendor", "admin")
+VENDOR_STATUSES = ("pending", "approved", "rejected")
+
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("role IN ('customer', 'vendor', 'admin')", name="ck_users_role"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False, default="customer")
+    phone: Mapped[str | None] = mapped_column(String(20))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+    vendor: Mapped["Vendor | None"] = relationship(
+        back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class Vendor(TimestampMixin, Base):
+    __tablename__ = "vendors"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected')", name="ck_vendors_status"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), unique=True, nullable=False
+    )
+    store_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
+    # Per-vendor commission percentage; drives order-split settlement math.
+    commission_rate: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), default=Decimal("10.00"), nullable=False
+    )
+    # Label for settlement reference only — no real bank data is stored.
+    bank_ref: Mapped[str | None] = mapped_column(String(120))
+
+    user: Mapped["User"] = relationship(back_populates="vendor")

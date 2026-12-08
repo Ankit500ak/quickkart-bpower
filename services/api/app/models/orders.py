@@ -1,0 +1,196 @@
+"""Commerce: carts, orders, vendor sub-orders, order items, payments,
+commissions.
+
+Checkout model (Task 2 bonus): one parent `orders` row per checkout, split
+into one `vendor_sub_orders` row per vendor. Commission is computed per
+sub-order from the vendor's commission_rate, and a matching `commissions`
+ledger row is written at the same time, so:
+
+    order.total == sum(sub_order.subtotal)
+    sub_order.commission_amount + sub_order.vendor_payout == sub_order.subtotal
+
+Cart prices are read live from product_prices at checkout; order_items
+freeze unit_price at purchase time (correct accounting, and the difference
+is deliberate).
+"""
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    JSON,
+    Numeric,
+    String,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from ..db.base import Base
+from .common import TimestampMixin, new_uuid
+
+ORDER_STATUSES = ("placed", "confirmed", "shipped", "delivered", "cancelled")
+PAYMENT_STATUSES = ("pending", "paid", "refunded")
+
+
+class Cart(TimestampMixin, Base):
+    __tablename__ = "carts"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), unique=True, nullable=False
+    )
+
+    items: Mapped[list["CartItem"]] = relationship(
+        back_populates="cart", cascade="all, delete-orphan"
+    )
+
+
+class CartItem(TimestampMixin, Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (
+        UniqueConstraint("cart_id", "product_id", name="uq_cart_item_product"),
+        CheckConstraint("qty > 0", name="ck_cart_items_qty_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    cart_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("carts.id"), nullable=False)
+    product_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("products.id"), nullable=False
+    )
+    qty: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    cart: Mapped["Cart"] = relationship(back_populates="items")
+    product: Mapped["Product"] = relationship()
+
+
+class Order(TimestampMixin, Base):
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('placed', 'confirmed', 'shipped', 'delivered', 'cancelled')",
+            name="ck_orders_status",
+        ),
+        CheckConstraint(
+            "payment_status IN ('pending', 'paid', 'refunded')",
+            name="ck_orders_payment_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="placed", nullable=False)
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    payment_status: Mapped[str] = mapped_column(
+        String(20), default="pending", nullable=False
+    )
+    address_snapshot: Mapped[dict | None] = mapped_column(JSON)
+    placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    sub_orders: Mapped[list["VendorSubOrder"]] = relationship(
+        back_populates="order", cascade="all, delete-orphan"
+    )
+    items: Mapped[list["OrderItem"]] = relationship(
+        back_populates="order", cascade="all, delete-orphan"
+    )
+    payments: Mapped[list["Payment"]] = relationship(back_populates="order")
+
+
+class VendorSubOrder(TimestampMixin, Base):
+    __tablename__ = "vendor_sub_orders"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('placed', 'confirmed', 'shipped', 'delivered', 'cancelled')",
+            name="ck_sub_orders_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), nullable=False)
+    vendor_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vendors.id"), nullable=False
+    )
+    subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    commission_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    vendor_payout: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="placed", nullable=False)
+
+    order: Mapped["Order"] = relationship(back_populates="sub_orders")
+    vendor: Mapped["Vendor"] = relationship()
+    items: Mapped[list["OrderItem"]] = relationship(back_populates="sub_order")
+    commission: Mapped["Commission | None"] = relationship(
+        back_populates="sub_order", uselist=False
+    )
+
+
+class OrderItem(TimestampMixin, Base):
+    __tablename__ = "order_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), nullable=False)
+    sub_order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vendor_sub_orders.id"), nullable=False
+    )
+    product_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("products.id"), nullable=False
+    )
+    qty: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Frozen at purchase time (unlike cart, which reads live prices).
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    # Set by the checkout service (= qty * unit_price); kept as a stored
+    # column so order history never depends on later price changes.
+    line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+
+    order: Mapped["Order"] = relationship(back_populates="items")
+    sub_order: Mapped["VendorSubOrder"] = relationship(back_populates="items")
+    product: Mapped["Product"] = relationship()
+
+
+class Payment(TimestampMixin, Base):
+    __tablename__ = "payments"
+    __table_args__ = (
+        CheckConstraint(
+            "method IN ('mock_card', 'mock_upi', 'cod')", name="ck_payments_method"
+        ),
+        CheckConstraint(
+            "status IN ('initiated', 'success', 'failed')", name="ck_payments_status"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), nullable=False)
+    # Mock gateway only — no real PSP is integrated (see README honesty note).
+    method: Mapped[str] = mapped_column(String(20), default="mock_card", nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="initiated", nullable=False)
+    provider_ref: Mapped[str | None] = mapped_column(String(120))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    order: Mapped["Order"] = relationship(back_populates="payments")
+
+
+class Commission(TimestampMixin, Base):
+    __tablename__ = "commissions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    sub_order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vendor_sub_orders.id"), unique=True, nullable=False
+    )
+    vendor_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("vendors.id"), nullable=False
+    )
+    rate_applied: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
+    gross_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    commission_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    payout_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    settled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    sub_order: Mapped["VendorSubOrder"] = relationship(back_populates="commission")
+    vendor: Mapped["Vendor"] = relationship()
