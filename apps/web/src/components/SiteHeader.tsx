@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { CartIcon, SearchIcon } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
+import { useCart } from "@/lib/cart";
+import { inr } from "@/lib/format";
 
 const NAV = [
   { href: "/compare", label: "Compare prices" },
@@ -11,89 +15,142 @@ const NAV = [
 
 export default function SiteHeader() {
   const { user, logout } = useAuth();
+  const { count, total } = useCart();
   const router = useRouter();
   const pathname = usePathname();
+  const [search, setSearch] = useState("");
+
+  function submitSearch(e: FormEvent) {
+    e.preventDefault();
+    const q = search.trim();
+    router.push(q ? `/compare?q=${encodeURIComponent(q)}` : "/compare");
+  }
 
   const navCls = (href: string) =>
-    `rounded-full px-3 py-1.5 transition ${
+    `rounded-full px-3.5 py-1.5 transition ${
       pathname === href || pathname.startsWith(href + "/")
-        ? "bg-emerald-600 font-semibold text-white"
-        : "text-neutral-600 hover:bg-neutral-100 hover:text-emerald-700 dark:text-neutral-300 dark:hover:bg-neutral-800"
+        ? "bg-cart font-bold text-white shadow-sm"
+        : "text-neutral-600 hover:bg-cart-soft hover:text-cart-deep dark:text-neutral-300 dark:hover:bg-neutral-800"
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-200 bg-white/90 shadow-sm backdrop-blur dark:border-neutral-800 dark:bg-neutral-900/90">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-lg font-bold text-white shadow-sm">
-            Q
-          </span>
-          <span className="text-lg font-bold tracking-tight text-neutral-900 dark:text-neutral-50">
-            QuickKart
-            <span className="ml-1.5 font-medium text-emerald-600">Compare</span>
-          </span>
-        </Link>
-        <nav className="flex items-center gap-1 text-sm font-medium">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className={navCls(n.href)}>
-              {n.label}
-            </Link>
-          ))}
-          {user?.role === "customer" && (
-            <>
-              <Link href="/cart" className={navCls("/cart")}>
-                Cart
+    <header className="sticky top-0 z-40">
+      {/* ---- Brand band (Blinkit yellow) ---- */}
+      <div className="bg-brand shadow-[0_1px_0_rgba(0,0,0,0.08)]">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cart text-2xl font-black text-white italic shadow-md">
+              Q
+            </span>
+            <span className="leading-none">
+              <span className="block text-[22px] font-black tracking-tight text-ink italic">
+                QuickKart
+              </span>
+              <span className="mt-1 block text-[11px] font-semibold text-black/55">
+                Prices compared across Blinkit, Zepto &amp; QuickKart
+              </span>
+            </span>
+          </Link>
+
+          <form
+            onSubmit={submitSearch}
+            className="relative order-3 w-full min-w-52 flex-1 sm:order-none sm:w-auto sm:max-w-xl sm:flex-1 lg:mx-4"
+            role="search"
+          >
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-neutral-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search for milk, atta, oil…"
+              className="search-bar"
+              aria-label="Search products to compare"
+            />
+          </form>
+
+          <div className="ml-auto flex items-center gap-3 sm:ml-0">
+            {user ? (
+              <span className="flex items-center gap-2.5">
+                <span className="hidden items-center gap-2 md:flex">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-sm font-black text-cart shadow-sm">
+                    {user.email.charAt(0).toUpperCase()}
+                  </span>
+                  <span className="leading-tight">
+                    <span className="block max-w-40 truncate text-[13px] font-bold text-ink">
+                      {user.email}
+                    </span>
+                    <span className="block text-[11px] font-medium text-black/50 capitalize">
+                      {user.role}
+                    </span>
+                  </span>
+                </span>
+                <button
+                  onClick={() => {
+                    logout();
+                    router.push("/");
+                  }}
+                  className="rounded-lg px-2 py-1.5 text-sm font-bold text-ink transition hover:bg-black/5"
+                >
+                  Log out
+                </button>
+              </span>
+            ) : (
+              <Link
+                href="/login"
+                className="px-2 py-1.5 text-[15px] font-bold text-ink transition hover:opacity-70"
+              >
+                Login
               </Link>
+            )}
+
+            <Link
+              href="/cart"
+              className="flex items-center gap-2.5 rounded-xl bg-cart px-4 py-2.5 text-white shadow-md transition hover:bg-cart-deep"
+              aria-label={`Cart, ${count} items`}
+            >
+              <CartIcon className="h-5 w-5" />
+              {count > 0 ? (
+                <span className="leading-tight">
+                  <span className="block text-[11px] font-semibold opacity-85">
+                    {count} item{count === 1 ? "" : "s"}
+                  </span>
+                  <span className="block text-sm font-extrabold">
+                    {inr(total)}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-sm font-extrabold">My Cart</span>
+              )}
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* ---- Nav strip ---- */}
+      <div className="border-b border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2 text-sm font-medium sm:px-6">
+          <nav className="flex items-center gap-1">
+            {NAV.map((n) => (
+              <Link key={n.href} href={n.href} className={navCls(n.href)}>
+                {n.label}
+              </Link>
+            ))}
+            {user?.role === "customer" && (
               <Link href="/orders" className={navCls("/orders")}>
                 Orders
               </Link>
-            </>
-          )}
-          {user?.role === "vendor" && (
-            <Link href="/vendor/products" className={navCls("/vendor/products")}>
-              Vendor panel
-            </Link>
-          )}
-        </nav>
-        <div className="ml-auto flex items-center gap-3 text-sm">
-          {user ? (
-            <>
-              <span className="hidden items-center gap-2 sm:flex">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                  {user.email.charAt(0).toUpperCase()}
-                </span>
-                <span className="leading-tight">
-                  <span className="block max-w-44 truncate font-medium text-neutral-700 dark:text-neutral-200">
-                    {user.email}
-                  </span>
-                  <span className="block text-xs capitalize text-neutral-400">
-                    {user.role}
-                  </span>
-                </span>
-              </span>
-              <button
-                onClick={() => {
-                  logout();
-                  router.push("/");
-                }}
-                className="btn-outline px-3 py-1.5"
-              >
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
+            )}
+            {user?.role === "vendor" && (
               <Link
-                href="/login"
-                className="font-medium text-neutral-600 hover:text-emerald-700 dark:text-neutral-300"
+                href="/vendor/products"
+                className={navCls("/vendor/products")}
               >
-                Log in
+                Vendor panel
               </Link>
-              <Link href="/register" className="btn-primary px-3.5 py-1.5">
-                Register
-              </Link>
-            </>
-          )}
+            )}
+          </nav>
+          <span className="ml-auto hidden text-xs text-neutral-400 md:block">
+            Snapshot prices · simulated payments · demo build
+          </span>
         </div>
       </div>
     </header>
