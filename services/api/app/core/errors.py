@@ -40,3 +40,10 @@ def not_found(message: str = "Resource not found", code: str = "not_found") -> A
 
 def conflict(message: str, code: str = "conflict") -> ApiError:
     return ApiError(status.HTTP_409_CONFLICT, code, message)
+
+
+def too_many_requests(
+    message: str = "Too many attempts — please try again later",
+    code: str = "rate_limited",
+) -> ApiError:
+    return ApiError(status.HTTP_429_TOO_MANY_REQUESTS, code, message)

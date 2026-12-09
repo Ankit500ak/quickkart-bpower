@@ -139,7 +139,7 @@ def _register_and_approve_vendor(client, admin_token, email, store_name):
         json={
             "name": "Mgmt Test Owner",
             "email": email,
-            "password": "secret1",
+            "password": "secret123",
             "role": "vendor",
             "store_name": store_name,
         },

@@ -1,16 +1,32 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.deps import get_current_user
-from ..core.errors import bad_request, conflict, unauthorized
-from ..core.security import create_access_token, hash_password, verify_password
+from ..core.errors import bad_request, conflict, too_many_requests, unauthorized
+from ..core.rate_limit import login_failure_limiter, register_attempt_limiter
+from ..core.security import (
+    DUMMY_PASSWORD_HASH,
+    create_access_token,
+    hash_password,
+    verify_password,
+)
 from ..db.base import get_db
 from ..models.users import User, UserCheckoutDetails, Vendor
 from ..schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserOut
 from ..schemas.commerce import AddressIn
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _client_ip(request: Request) -> str:
+    """Best-effort client IP for throttling. The API runs behind
+    Render's proxy, so the first X-Forwarded-For entry is the real
+    client; direct/local traffic falls back to the socket peer."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 
 def _token_response(user: User) -> TokenResponse:
@@ -23,7 +39,15 @@ def _token_response(user: User) -> TokenResponse:
 @router.post(
     "/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED
 )
-def register(payload: RegisterRequest, db: Session = Depends(get_db)):
+def register(
+    payload: RegisterRequest, request: Request, db: Session = Depends(get_db)
+):
+    ip = _client_ip(request)
+    if register_attempt_limiter.is_limited(ip):
+        raise too_many_requests(
+            "Too many sign-ups from this network — please try again later"
+        )
+    register_attempt_limiter.record(ip)
     existing = db.scalar(select(User).where(User.email == payload.email))
     if existing is not None:
         raise conflict("An account with this email already exists", code="email_exists")
@@ -55,12 +79,32 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(
+    payload: LoginRequest, request: Request, db: Session = Depends(get_db)
+):
+    # Throttle BEFORE any credential work: too many recent failures
+    # for this (email, IP) pair → 429 (red-team I-04). Success clears
+    # the pair's counter, so a user who finally remembers their
+    # password is not punished for earlier typos.
+    throttle_key = f"{payload.email}|{_client_ip(request)}"
+    if login_failure_limiter.is_limited(throttle_key):
+        raise too_many_requests(
+            "Too many failed login attempts — please wait a few minutes "
+            "and try again"
+        )
     user = db.scalar(select(User).where(User.email == payload.email))
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if user is None:
+        # Burn the same bcrypt time as a real verification so response
+        # timing does not reveal that the email is unregistered (I-07).
+        verify_password(payload.password, DUMMY_PASSWORD_HASH)
+        login_failure_limiter.record(throttle_key)
+        raise unauthorized("Invalid email or password", code="invalid_credentials")
+    if not verify_password(payload.password, user.password_hash):
+        login_failure_limiter.record(throttle_key)
         raise unauthorized("Invalid email or password", code="invalid_credentials")
     if not user.is_active:
         raise unauthorized("Account is inactive", code="account_inactive")
+    login_failure_limiter.clear(throttle_key)
     return _token_response(user)
 
 

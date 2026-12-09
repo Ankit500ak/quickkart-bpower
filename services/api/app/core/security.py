@@ -23,6 +23,15 @@ def verify_password(plain: str, password_hash: str) -> bool:
         return False
 
 
+# A real bcrypt hash of a throwaway password. Login verifies against
+# this when the email does not exist, so the unknown-email path costs
+# the same bcrypt time as the wrong-password path and response timing
+# no longer reveals whether an account exists (red-team I-07).
+DUMMY_PASSWORD_HASH = (
+    "$2b$12$Okdq74RGxHK3rB1RBeKYKOKaZtxMe3kPldApeI9.keywi/54G4Ife"
+)
+
+
 def create_access_token(user_id: str, role: str) -> str:
     """JWT carrying the user id (sub) and role claim, with expiry."""
     now = datetime.now(timezone.utc)

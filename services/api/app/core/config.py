@@ -15,6 +15,15 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 120
 
+    # Auth throttling (app/core/rate_limit.py): failed-login lockout
+    # per (email, IP) pair, and a light per-IP ceiling on registration
+    # attempts. In-process counters — sized for the single-process
+    # demo deployment.
+    login_max_failures: int = 5
+    login_window_seconds: int = 900
+    register_max_attempts: int = 60
+    register_window_seconds: int = 3600
+
     # Comma-separated browser origins allowed by CORS. "*" (the default)
     # keeps local dev friction-free; production sets the exact frontend
     # origin, e.g. CORS_ORIGINS=https://quickkart-web.vercel.app

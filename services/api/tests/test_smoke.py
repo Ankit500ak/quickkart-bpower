@@ -39,7 +39,7 @@ def test_register_duplicate_email_conflict(client):
     payload = {
         "name": "Copy Cat",
         "email": "customer@demo.in",
-        "password": "secret1",
+        "password": "secret123",
         "role": "customer",
     }
     resp = client.post("/api/v1/auth/register", json=payload)

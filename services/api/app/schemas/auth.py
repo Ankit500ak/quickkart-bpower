@@ -18,7 +18,9 @@ class _EmailModel(BaseModel):
 
 class RegisterRequest(_EmailModel):
     name: str = Field(min_length=1, max_length=120)
-    password: str = Field(min_length=6, max_length=128)
+    # Floor raised 6 → 8 (red-team F-05). Seeded demo accounts are
+    # created directly, not via this schema, so they are unaffected.
+    password: str = Field(min_length=8, max_length=128)
     role: Literal["customer", "vendor"] = "customer"
     phone: str | None = Field(default=None, max_length=20)
     # Required when role == "vendor" (enforced in the router).

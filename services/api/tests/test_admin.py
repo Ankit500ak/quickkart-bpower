@@ -106,7 +106,7 @@ def _register_vendor(client, email, store_name):
         json={
             "name": "Test Vendor Owner",
             "email": email,
-            "password": "secret1",
+            "password": "secret123",
             "role": "vendor",
             "store_name": store_name,
         },
