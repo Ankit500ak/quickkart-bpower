@@ -10,7 +10,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..core.deps import get_optional_user
 from ..core.errors import not_found
-from ..core.search import LIKE_ESCAPE, like_pattern
+from ..core.search import (
+    LIKE_ESCAPE,
+    expand_search_terms,
+    fuzzy_filter,
+    like_pattern,
+)
 from ..db.base import get_db
 from ..models.catalog import (
     Category,
@@ -86,25 +91,43 @@ def list_products(
     page_size: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    stmt = _marketplace_query()
-    if search:
-        like = like_pattern(search)
-        stmt = stmt.where(
-            Product.name.ilike(like, escape=LIKE_ESCAPE)
-            | Product.brand.ilike(like, escape=LIKE_ESCAPE)
+    def _fetch(with_search: bool) -> list[Product]:
+        stmt = _marketplace_query()
+        if with_search and search:
+            # Exact substring on the query + its synonym expansions
+            # (doodh -> milk, atta -> flour, …).
+            condition = None
+            for term in expand_search_terms(search):
+                like = like_pattern(term)
+                clause = Product.name.ilike(like, escape=LIKE_ESCAPE) | (
+                    Product.brand.ilike(like, escape=LIKE_ESCAPE)
+                )
+                condition = clause if condition is None else condition | clause
+            if condition is not None:
+                stmt = stmt.where(condition)
+        if category:
+            stmt = stmt.join(Category, Product.category_id == Category.id).where(
+                Category.slug == category
+            )
+        found = list(db.scalars(stmt).unique())
+        # Only approved vendors sell in the marketplace (server-side
+        # gate); vendor-less catalog items are comparison-only here.
+        return [
+            p
+            for p in found
+            if p.vendor is not None and p.vendor.status == "approved"
+        ]
+
+    products = _fetch(with_search=True)
+    if search and not products:
+        # Typo tolerance: nothing matched exactly, so rank the whole
+        # (category-filtered) catalogue fuzzily instead of returning
+        # an empty shelf.
+        products = fuzzy_filter(
+            search,
+            _fetch(with_search=False),
+            lambda p: f"{p.name} {p.brand or ''}",
         )
-    if category:
-        stmt = stmt.join(Category, Product.category_id == Category.id).where(
-            Category.slug == category
-        )
-    products = list(db.scalars(stmt).unique())
-    # Only approved vendors sell in the marketplace (server-side gate);
-    # vendor-less catalog items are comparison-only and excluded here.
-    products = [
-        p
-        for p in products
-        if p.vendor is not None and p.vendor.status == "approved"
-    ]
 
     def price_of(p: Product):
         own = _own_platform_price(p)

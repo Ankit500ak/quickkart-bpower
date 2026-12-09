@@ -17,7 +17,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.errors import bad_request, not_found
-from ..core.search import LIKE_ESCAPE, like_pattern
+from ..core.search import (
+    LIKE_ESCAPE,
+    expand_search_terms,
+    fuzzy_filter,
+    like_pattern,
+)
 from ..db.base import get_db
 from ..models.catalog import Category, Product, ProductPrice
 from ..schemas.catalog import (
@@ -133,18 +138,30 @@ def compare_search(
     db: Session = Depends(get_db),
 ):
     _check_range(min_price, max_price)
-    stmt = _product_query().where(Product.is_active.is_(True))
-    if q:
-        like = like_pattern(q)
-        stmt = stmt.where(
-            Product.name.ilike(like, escape=LIKE_ESCAPE)
-            | Product.brand.ilike(like, escape=LIKE_ESCAPE)
+
+    def _fetch(with_search: bool):
+        stmt = _product_query().where(Product.is_active.is_(True))
+        if with_search and q:
+            condition = None
+            for term in expand_search_terms(q):
+                like = like_pattern(term)
+                clause = Product.name.ilike(like, escape=LIKE_ESCAPE) | (
+                    Product.brand.ilike(like, escape=LIKE_ESCAPE)
+                )
+                condition = clause if condition is None else condition | clause
+            if condition is not None:
+                stmt = stmt.where(condition)
+        if category:
+            stmt = stmt.join(Category, Product.category_id == Category.id).where(
+                Category.slug == category
+            )
+        return [p for p in db.scalars(stmt).unique() if is_public(p)]
+
+    products = _fetch(with_search=True)
+    if q and not products:
+        products = fuzzy_filter(
+            q, _fetch(with_search=False), lambda p: f"{p.name} {p.brand or ''}"
         )
-    if category:
-        stmt = stmt.join(Category, Product.category_id == Category.id).where(
-            Category.slug == category
-        )
-    products = [p for p in db.scalars(stmt).unique() if is_public(p)]
 
     results = [build_compare_out(p, platform_filter=platform) for p in products]
     if platform:
