@@ -44,6 +44,9 @@ class User(TimestampMixin, Base):
     checkout_details: Mapped["UserCheckoutDetails | None"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
+    addresses: Mapped[list["UserAddress"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class UserCheckoutDetails(TimestampMixin, Base):
@@ -66,6 +69,33 @@ class UserCheckoutDetails(TimestampMixin, Base):
     pincode: Mapped[str] = mapped_column(String(10), nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="checkout_details")
+
+
+class UserAddress(TimestampMixin, Base):
+    """One saved delivery address in a customer's address book.
+
+    The checkout-details row above remembers the LAST address used;
+    this table is the address book proper — any number of labelled
+    addresses (Home / Office / …), one of them the default, chosen
+    explicitly at checkout via `address_id`. Orders always snapshot
+    the address they were placed with, so editing an address book
+    entry never rewrites order history."""
+
+    __tablename__ = "user_addresses"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), nullable=False, index=True
+    )
+    label: Mapped[str] = mapped_column(String(40), default="Home", nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    line1: Mapped[str] = mapped_column(String(255), nullable=False)
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    pincode: Mapped[str] = mapped_column(String(10), nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    user: Mapped["User"] = relationship(back_populates="addresses")
 
 
 class Vendor(TimestampMixin, Base):

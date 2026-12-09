@@ -64,12 +64,47 @@ class AddressIn(BaseModel):
 
 
 class CheckoutIn(BaseModel):
-    address: AddressIn
+    # Either a one-off address, or `address_id` pointing at one of
+    # the customer's saved addresses (address book). Exactly one is
+    # used; address_id wins when both are sent.
+    address: AddressIn | None = None
+    address_id: uuid.UUID | None = None
     # card / upi → the Hyperswitch payment layer (real Hyperswitch when
     # a key is configured, the built-in test provider otherwise);
     # cod → cash at the door; test → instant success, DEMO ACCOUNTS
     # ONLY (server-side gate — see app/payments/service.py).
     payment_method: Literal["card", "upi", "cod", "test"] = "card"
+
+
+class AddressBookIn(BaseModel):
+    label: str = Field(default="Home", min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=7, max_length=20)
+    line1: str = Field(min_length=1, max_length=255)
+    city: str = Field(min_length=1, max_length=80)
+    pincode: str = Field(min_length=4, max_length=10)
+    is_default: bool = False
+
+
+class AddressBookUpdate(BaseModel):
+    label: str | None = Field(default=None, min_length=1, max_length=40)
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    phone: str | None = Field(default=None, min_length=7, max_length=20)
+    line1: str | None = Field(default=None, min_length=1, max_length=255)
+    city: str | None = Field(default=None, min_length=1, max_length=80)
+    pincode: str | None = Field(default=None, min_length=4, max_length=10)
+    is_default: bool | None = None
+
+
+class AddressBookOut(BaseModel):
+    id: uuid.UUID
+    label: str
+    name: str
+    phone: str
+    line1: str
+    city: str
+    pincode: str
+    is_default: bool
 
 
 class PayIn(BaseModel):

@@ -14,10 +14,11 @@ from .orders import (
     Refund,
     VendorSubOrder,
 )
-from .users import User, Vendor
+from .users import User, UserAddress, Vendor
 
 __all__ = [
     "User",
+    "UserAddress",
     "Vendor",
     "Category",
     "Platform",

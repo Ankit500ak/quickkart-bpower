@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .core.config import settings
 from .core.errors import ApiError, error_body
 from .routers import (
+    addresses,
     admin,
     auth,
     cart,
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
         return {"name": "QuickKart Compare API", "docs": "/docs", "health": "/health"}
 
     app.include_router(auth.router, prefix="/api/v1")
+    app.include_router(addresses.router, prefix="/api/v1")
     app.include_router(catalog.router, prefix="/api/v1")
     app.include_router(compare.router, prefix="/api/v1")
     app.include_router(cart.router, prefix="/api/v1")

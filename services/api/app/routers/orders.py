@@ -180,24 +180,52 @@ def _own_order(db: Session, order_id: uuid.UUID, user: User) -> Order:
     return order
 
 
+def _resolve_checkout_address(db: Session, user: User, payload: CheckoutIn):
+    """The delivery address for a checkout: a saved address-book
+    entry by id (the customer's own — anyone else's is a 404), or
+    the one-off address in the payload."""
+    from ..core.errors import bad_request
+    from ..models.users import UserAddress
+    from ..schemas.commerce import AddressIn
+
+    if payload.address_id is not None:
+        saved = db.get(UserAddress, payload.address_id)
+        if saved is None or saved.user_id != user.id:
+            raise not_found("Address not found")
+        return AddressIn(
+            name=saved.name,
+            phone=saved.phone,
+            line1=saved.line1,
+            city=saved.city,
+            pincode=saved.pincode,
+        )
+    if payload.address is not None:
+        return payload.address
+    raise bad_request(
+        "Provide a delivery address, or address_id of a saved address",
+        code="address_required",
+    )
+
+
 @router.post("", response_model=CustomerOrderOut, status_code=status.HTTP_201_CREATED)
 def checkout(
     payload: CheckoutIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("customer")),
 ):
-    order = place_order(db, current_user, payload.address, payload.payment_method)
+    address = _resolve_checkout_address(db, current_user, payload)
+    order = place_order(db, current_user, address, payload.payment_method)
     # Persist the delivery details on the account so the next checkout
     # is prefilled (upsert — edited details replace the saved copy).
     details = db.get(UserCheckoutDetails, current_user.id)
     if details is None:
         details = UserCheckoutDetails(user_id=current_user.id)
         db.add(details)
-    details.name = payload.address.name
-    details.phone = payload.address.phone
-    details.line1 = payload.address.line1
-    details.city = payload.address.city
-    details.pincode = payload.address.pincode
+    details.name = address.name
+    details.phone = address.phone
+    details.line1 = address.line1
+    details.city = address.city
+    details.pincode = address.pincode
     db.commit()
     return _customer_order_out(_load_order(db, order.id))
 
