@@ -219,6 +219,7 @@ function CompareInner() {
                   name={r.name}
                   quantityLabel={r.quantity_label}
                   imageUrl={r.image_url}
+                  categorySlug={r.category_slug}
                   size="sm"
                 />
                 <div className="min-w-0 flex-1">

@@ -41,6 +41,7 @@ def _to_product_out(product: Product) -> ProductOut:
         image_url=(own_price.image_url if own_price else None) or product.image_url,
         quantity_label=product.quantity_label,
         category=product.category.name if product.category else None,
+        category_slug=product.category.slug if product.category else None,
         vendor_store=product.vendor.store_name if product.vendor else None,
         price=own_price.price if own_price else None,
         mrp=own_price.mrp if own_price else None,

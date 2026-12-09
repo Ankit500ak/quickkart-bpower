@@ -45,6 +45,7 @@ export default function CompareDetailPage() {
             name={product.name}
             quantityLabel={product.quantity_label}
             imageUrl={product.image_url}
+            categorySlug={product.category_slug}
           />
         </div>
         <div className="min-w-52 flex-1">

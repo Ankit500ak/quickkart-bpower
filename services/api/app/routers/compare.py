@@ -75,6 +75,7 @@ def build_compare_out(product: Product, platform_filter: str | None = None) -> C
         image_url=product.image_url,
         quantity_label=product.quantity_label,
         category=product.category.name if product.category else None,
+        category_slug=product.category.slug if product.category else None,
         prices=price_rows,
         lowest_price=lowest,
     )

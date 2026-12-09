@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Maggi Masala Noodles">
+  <rect width="400" height="300" fill="#f6f7f4"/>
+  <ellipse cx="200" cy="226" rx="92" ry="10" fill="#00000014"/>
+  <g transform="translate(200 128) scale(0.8) translate(-200 -150)">
+  
+  <path d="M146 78 L254 78 L262 240 Q262 250 252 250 L148 250 Q138 250 138 240 Z" fill="#fef2f2" stroke="#00000018"/>
+  <rect x="142" y="104" width="116" height="40" fill="#dc2626"/>
+  </g>
+  <text x="200" y="258" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#262626">Maggi</text>
+  <text x="200" y="280" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#525252">Masala Noodles · 70 g</text>
+</svg>

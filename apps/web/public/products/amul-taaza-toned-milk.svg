@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Amul Taaza Toned Milk">
+  <rect width="400" height="300" fill="#f6f7f4"/>
+  <ellipse cx="200" cy="226" rx="92" ry="10" fill="#00000014"/>
+  <g transform="translate(200 128) scale(0.8) translate(-200 -150)">
+  
+  <path d="M140 92 L200 58 L260 92 L260 96 L140 96 Z" fill="#1d4ed8"/>
+  <rect x="140" y="96" width="120" height="150" rx="8" fill="#fdfdf8" stroke="#00000018"/>
+  <rect x="140" y="120" width="120" height="34" fill="#1d4ed8"/>
+  </g>
+  <text x="200" y="258" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#262626">Amul</text>
+  <text x="200" y="280" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#525252">Taaza Toned Milk · 500 ml</text>
+</svg>

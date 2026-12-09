@@ -27,6 +27,7 @@ class CompareProductOut(BaseModel):
     image_url: str | None
     quantity_label: str
     category: str | None
+    category_slug: str | None = None
     prices: list[PriceOut]
     lowest_price: Decimal | None
 
@@ -53,6 +54,7 @@ class ProductOut(BaseModel):
     image_url: str | None
     quantity_label: str
     category: str | None
+    category_slug: str | None = None
     vendor_store: str | None
     price: Decimal | None  # own-platform (QuickKart) price, if sold here
     mrp: Decimal | None

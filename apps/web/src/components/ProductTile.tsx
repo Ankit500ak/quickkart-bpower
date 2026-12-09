@@ -1,11 +1,14 @@
 "use client";
 
 /**
- * Product visual: when the catalog carries a real image URL for the
- * product (its own platform listing image, captured by the collector),
- * render it; on any load error — or when no image exists — fall back
- * to the coloured initial tile, a soft block carrying the product's
- * initial with a deterministic per-name colour.
+ * Product visual, with a three-step fallback chain so a card never
+ * shows a broken image:
+ *  1. the product's image (a platform listing image captured by the
+ *     collector, or the locally shipped pack illustration for
+ *     snapshot-tier products);
+ *  2. the category illustration in /categories/<slug>.svg, shipped
+ *     with the web app;
+ *  3. the coloured initial tile (deterministic per-name colour).
  */
 import { useState } from "react";
 
@@ -23,13 +26,17 @@ export default function ProductTile({
   quantityLabel,
   size = "md",
   imageUrl,
+  categorySlug,
 }: {
   name: string;
   quantityLabel?: string | null;
   size?: "sm" | "md" | "lg" | "card";
   imageUrl?: string | null;
+  categorySlug?: string | null;
 }) {
-  const [failed, setFailed] = useState(false);
+  // Fallback stage: 0 = product image, 1 = category illustration,
+  // 2 = initial tile.
+  const [stage, setStage] = useState(0);
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
   const palette = PALETTES[hash % PALETTES.length];
@@ -41,7 +48,13 @@ export default function ProductTile({
         : size === "card"
           ? "h-32 text-4xl"
           : "h-36 text-5xl";
-  if (imageUrl && !failed) {
+  const src =
+    stage === 0
+      ? imageUrl
+      : stage === 1 && categorySlug
+        ? `/categories/${categorySlug}.svg`
+        : null;
+  if (src) {
     return (
       <div
         className={`flex items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-neutral-100 dark:bg-neutral-900 dark:ring-neutral-800 ${dims}`}
@@ -51,10 +64,10 @@ export default function ProductTile({
             tile fallback is the pragmatic choice here. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={imageUrl}
+          src={src}
           alt={name}
           className="h-full w-full object-contain"
-          onError={() => setFailed(true)}
+          onError={() => setStage((s) => s + 1)}
         />
       </div>
     );

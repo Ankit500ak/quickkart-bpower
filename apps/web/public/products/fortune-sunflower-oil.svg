@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Fortune Sun Lite Sunflower Oil">
+  <rect width="400" height="300" fill="#f6f7f4"/>
+  <ellipse cx="200" cy="226" rx="92" ry="10" fill="#00000014"/>
+  <g transform="translate(200 128) scale(0.8) translate(-200 -150)">
+  
+  <rect x="182" y="52" width="36" height="26" rx="5" fill="#ca8a04"/>
+  <path d="M178 78 L222 78 L236 116 L236 238 Q236 250 224 250 L176 250 Q164 250 164 238 L164 116 Z" fill="#fefce8" stroke="#00000018"/>
+  <rect x="164" y="128" width="72" height="52" fill="#ca8a04"/>
+  </g>
+  <text x="200" y="258" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#262626">Fortune</text>
+  <text x="200" y="280" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#525252">Sun Lite Sunflower Oil · 1 L</text>
+</svg>

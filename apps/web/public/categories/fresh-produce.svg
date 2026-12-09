@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="QuickKart Fresh Produce">
+  <rect width="400" height="300" fill="#f6f7f4"/>
+  <ellipse cx="200" cy="226" rx="92" ry="10" fill="#00000014"/>
+  <g transform="translate(200 128) scale(0.8) translate(-200 -150)">
+  
+  <g fill="#f0fdf4" stroke="#00000022">
+    <circle cx="168" cy="168" r="42"/><circle cx="226" cy="158" r="48"/><circle cx="196" cy="204" r="40"/>
+  </g>
+  <path d="M226 112 Q236 92 256 90 Q250 112 230 118 Z" fill="#16a34a"/>
+  </g>
+  <text x="200" y="258" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="bold" fill="#262626">QuickKart</text>
+  <text x="200" y="280" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" fill="#525252">Fresh Produce</text>
+</svg>

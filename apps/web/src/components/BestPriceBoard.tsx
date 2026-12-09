@@ -86,6 +86,7 @@ export default function BestPriceBoard({ limit = 6 }: { limit?: number }) {
                     name={r.name}
                     quantityLabel={r.quantity_label}
                     imageUrl={r.image_url}
+                    categorySlug={r.category_slug}
                     size="card"
                   />
                 </div>

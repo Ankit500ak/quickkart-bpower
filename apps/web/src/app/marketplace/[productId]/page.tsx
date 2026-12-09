@@ -43,6 +43,7 @@ export default function MarketplaceDetailPage() {
           name={product.name}
           quantityLabel={product.quantity_label}
           imageUrl={product.image_url}
+          categorySlug={product.category_slug}
           size="lg"
         />
         <div className="card flex flex-col p-6">

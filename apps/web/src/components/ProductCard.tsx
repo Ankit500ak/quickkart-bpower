@@ -34,6 +34,7 @@ export default function ProductCard({ product: p }: { product: Product }) {
               name={p.name}
               quantityLabel={p.quantity_label}
               imageUrl={p.image_url}
+              categorySlug={p.category_slug}
               size="card"
             />
           </div>

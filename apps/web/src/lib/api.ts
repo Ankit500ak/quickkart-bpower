@@ -89,6 +89,7 @@ export interface CompareProduct {
   image_url: string | null;
   quantity_label: string;
   category: string | null;
+  category_slug: string | null;
   prices: PriceOut[];
   lowest_price: Money | null;
 }
@@ -107,6 +108,7 @@ export interface Product {
   image_url: string | null;
   quantity_label: string;
   category: string | null;
+  category_slug: string | null;
   vendor_store: string | null;
   price: Money | null;
   mrp: Money | null;
