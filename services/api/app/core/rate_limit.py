@@ -11,6 +11,11 @@ Two limiters are used by the auth router:
   failures inside the window locks that pair out with a 429, while the
   same account from another network (or another account from the same
   network) is unaffected. A successful login clears the pair's count.
+- login account ceiling: FAILED attempts keyed by email alone, with a
+  higher threshold — a backstop for attackers whose source IP rotates
+  per request (NAT pools, botnets), where the pair key never repeats.
+  The trade-off is the standard one for account throttling: sustained
+  failures against one account briefly lock that account for everyone.
 - register: ALL attempts keyed by client IP — a light ceiling against
   mass account creation.
 """
@@ -51,6 +56,10 @@ class SlidingWindowLimiter:
 
 login_failure_limiter = SlidingWindowLimiter(
     max_events=settings.login_max_failures,
+    window_seconds=settings.login_window_seconds,
+)
+login_account_limiter = SlidingWindowLimiter(
+    max_events=15,
     window_seconds=settings.login_window_seconds,
 )
 register_attempt_limiter = SlidingWindowLimiter(

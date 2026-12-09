@@ -58,9 +58,11 @@ def _register(client, email, password="password123"):
 @pytest.fixture(autouse=True)
 def _clean_limiters():
     rate_limit.login_failure_limiter.reset()
+    rate_limit.login_account_limiter.reset()
     rate_limit.register_attempt_limiter.reset()
     yield
     rate_limit.login_failure_limiter.reset()
+    rate_limit.login_account_limiter.reset()
     rate_limit.register_attempt_limiter.reset()
 
 
@@ -134,6 +136,27 @@ def test_login_rate_limit_returns_429_after_threshold(client, monkeypatch):
     resp = client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": "password123"},
+    )
+    assert resp.status_code == 429, resp.text
+
+
+def test_login_account_ceiling_catches_rotating_ips(client, monkeypatch):
+    """The per-(email, IP) key never repeats when the source IP rotates
+    per request (NAT pools); the per-account ceiling must still 429."""
+    email = f"rotating-{uuid.uuid4().hex[:8]}@example.com"
+    _register(client, email)
+    monkeypatch.setattr(rate_limit.login_account_limiter, "max_events", 3)
+    for i in range(3):
+        resp = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "wrong-password"},
+            headers={"X-Forwarded-For": f"203.0.113.{i + 1}"},
+        )
+        assert resp.status_code == 401, resp.text
+    resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "wrong-password"},
+        headers={"X-Forwarded-For": "203.0.113.99"},
     )
     assert resp.status_code == 429, resp.text
 

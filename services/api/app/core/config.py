@@ -1,4 +1,5 @@
 import sys
+from decimal import Decimal
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -53,6 +54,16 @@ class Settings(BaseSettings):
     login_window_seconds: int = 900
     register_max_attempts: int = 60
     register_window_seconds: int = 3600
+
+    # Delivery fee (real-world gap #6): a flat fee on every order,
+    # waived once the ITEMS total reaches the free-delivery threshold.
+    # The fee is part of the order total (and of what the customer
+    # pays / a COD rider collects) but never of commission math —
+    # commissions are computed on item subtotals only (see
+    # app/services/pricing.py). Env: DELIVERY_FEE_FLAT,
+    # FREE_DELIVERY_THRESHOLD.
+    delivery_fee_flat: Decimal = Decimal("25.00")
+    free_delivery_threshold: Decimal = Decimal("149.00")
 
     # Comma-separated browser origins allowed by CORS. The default is
     # the production frontend + local dev origins (see

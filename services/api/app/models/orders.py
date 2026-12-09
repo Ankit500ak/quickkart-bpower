@@ -6,8 +6,14 @@ into one `vendor_sub_orders` row per vendor. Commission is computed per
 sub-order from the vendor's commission_rate, and a matching `commissions`
 ledger row is written at the same time, so:
 
-    order.total == sum(sub_order.subtotal)
+    order.total == sum(sub_order.subtotal) + order.delivery_fee
     sub_order.commission_amount + sub_order.vendor_payout == sub_order.subtotal
+
+The delivery fee is the customer's charge for the last mile; it is part
+of the amount paid (and of a COD rider's cash collection) but never of
+commission math, which runs on item subtotals only. `refunded_amount`
+tracks how much of the paid total has been returned through the refunds
+ledger (see the Refund model below).
 
 Cart prices are read live from product_prices at checkout; order_items
 freeze unit_price at purchase time (correct accounting, and the difference
@@ -86,7 +92,18 @@ class Order(TimestampMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="placed", nullable=False)
+    # Items total + delivery_fee. The fee is stored separately so the
+    # split stays auditable (and refundable on a full cancellation).
     total_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    delivery_fee: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=Decimal("0"), nullable=False
+    )
+    # Cumulative amount returned to the customer through the refunds
+    # ledger. payment_status flips to 'refunded' when this reaches the
+    # successful payment's amount.
+    refunded_amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), default=Decimal("0"), nullable=False
+    )
     payment_status: Mapped[str] = mapped_column(
         String(20), default="pending", nullable=False
     )

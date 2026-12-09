@@ -212,9 +212,50 @@ def upgrade_payments_table() -> None:
         _upgrade_postgres_checks()
 
 
+# --- Real-world-gaps additive columns --------------------------------------
+# The gaps build (delivery fee, refunds, vendor store address, audit,
+# deliveries) adds columns to tables that already exist in deployed
+# databases. create_all never ALTERs, so each new column is applied
+# here, additively and idempotently. NOT NULL columns carry a DEFAULT
+# so existing rows are backfilled by the ALTER itself.
+_ADDITIVE_COLUMNS: dict[str, dict[str, str]] = {
+    "orders": {
+        "delivery_fee": "NUMERIC(12, 2) NOT NULL DEFAULT 0",
+        "refunded_amount": "NUMERIC(12, 2) NOT NULL DEFAULT 0",
+    },
+    "vendors": {
+        "address_line": "TEXT",
+        "city": "VARCHAR(80)",
+        "pincode": "VARCHAR(10)",
+        "gstin": "VARCHAR(15)",
+        "fssai_licence": "VARCHAR(14)",
+    },
+    "commissions": {
+        "reversed_at": "TIMESTAMP",
+    },
+}
+
+
+def upgrade_additive_columns() -> None:
+    """Add any missing gaps-build columns to existing tables.
+    No-op on a fresh database (create_all already made them)."""
+    with engine.begin() as conn:
+        tables = set(inspect(conn).get_table_names())
+        for table, columns in _ADDITIVE_COLUMNS.items():
+            if table not in tables:
+                continue
+            existing = {c["name"] for c in inspect(conn).get_columns(table)}
+            for name, ddl in columns.items():
+                if name not in existing:
+                    conn.execute(
+                        text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+                    )
+
+
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     upgrade_payments_table()
+    upgrade_additive_columns()
     tables = sorted(Base.metadata.tables.keys())
     print(f"Created {len(tables)} tables: {', '.join(tables)}")
 

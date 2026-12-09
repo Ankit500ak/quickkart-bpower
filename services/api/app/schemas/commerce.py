@@ -42,7 +42,12 @@ class CartItemOut(BaseModel):
 
 class CartOut(BaseModel):
     items: list[CartItemOut]
+    # Items total (live prices). The delivery fee is quoted alongside
+    # so the cart page can show the full payable figure before
+    # checkout: payable_total == total + delivery_fee.
     total: Decimal
+    delivery_fee: Decimal = Decimal("0")
+    payable_total: Decimal = Decimal("0")
 
 
 # --- Checkout / orders -----------------------------------------------------
@@ -127,6 +132,9 @@ class OrderOut(BaseModel):
     status: str
     payment_status: str
     total_amount: Decimal
+    # total_amount == sum(sub-order subtotals) + delivery_fee.
+    delivery_fee: Decimal = Decimal("0")
+    refunded_amount: Decimal = Decimal("0")
     address_snapshot: dict | None
     placed_at: datetime
     sub_orders: list[SubOrderOut]
@@ -154,6 +162,8 @@ class CustomerOrderOut(BaseModel):
     status: str
     payment_status: str
     total_amount: Decimal
+    delivery_fee: Decimal = Decimal("0")
+    refunded_amount: Decimal = Decimal("0")
     address_snapshot: dict | None
     placed_at: datetime
     sub_orders: list[CustomerSubOrderOut]

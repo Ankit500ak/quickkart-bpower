@@ -80,6 +80,8 @@ def _order_out(order: Order) -> OrderOut:
         status=order.status,
         payment_status=order.payment_status,
         total_amount=order.total_amount,
+        delivery_fee=order.delivery_fee,
+        refunded_amount=order.refunded_amount,
         address_snapshot=order.address_snapshot,
         placed_at=order.placed_at,
         sub_orders=sub_orders,
@@ -95,6 +97,8 @@ def _customer_order_out(order: Order) -> CustomerOrderOut:
         status=order.status,
         payment_status=order.payment_status,
         total_amount=order.total_amount,
+        delivery_fee=order.delivery_fee,
+        refunded_amount=order.refunded_amount,
         address_snapshot=order.address_snapshot,
         placed_at=order.placed_at,
         sub_orders=[

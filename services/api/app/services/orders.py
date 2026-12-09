@@ -15,8 +15,12 @@ One transaction does all of it:
    the demo-only 'test' method is gated below) and clear the cart.
 
 Reconciliation invariant (asserted in tests, REVIEW probe 6):
-    order.total_amount == sum(sub_order.subtotal)
+    order.total_amount == sum(sub_order.subtotal) + order.delivery_fee
     sub_order.commission_amount + sub_order.vendor_payout == subtotal
+
+The delivery fee (services/pricing.delivery_fee_for) is charged on
+the items total, added to the order total, and excluded from every
+commission/payout figure.
 """
 
 from collections import defaultdict
@@ -38,7 +42,13 @@ from ..models.orders import (
     VendorSubOrder,
 )
 from ..schemas.commerce import AddressIn
-from .pricing import commission_for, is_sellable, money, own_platform_price
+from .pricing import (
+    commission_for,
+    delivery_fee_for,
+    is_sellable,
+    money,
+    own_platform_price,
+)
 
 
 def place_order(
@@ -112,11 +122,14 @@ def place_order(
     for product, qty, unit_price in lines:
         by_vendor[product.vendor_id].append((product, qty, unit_price))
 
-    total = money(sum((qty * price for _, qty, price in lines), Decimal("0")))
+    items_total = money(sum((qty * price for _, qty, price in lines), Decimal("0")))
+    fee = delivery_fee_for(items_total)
+    total = money(items_total + fee)
     order = Order(
         user_id=user.id,
         status="placed",
         total_amount=total,
+        delivery_fee=fee,
         payment_status="pending",
         address_snapshot=address.model_dump(),
         placed_at=utcnow(),

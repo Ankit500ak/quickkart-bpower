@@ -17,7 +17,7 @@ from ..models.catalog import Product
 from ..models.orders import Cart, CartItem
 from ..models.users import User
 from ..schemas.commerce import CartItemAdd, CartItemOut, CartItemUpdate, CartOut
-from ..services.pricing import is_sellable, money, own_platform_price
+from ..services.pricing import delivery_fee_for, is_sellable, money, own_platform_price
 
 router = APIRouter(prefix="/cart", tags=["cart"])
 
@@ -93,7 +93,14 @@ def _cart_out(db: Session, cart: Cart) -> CartOut:
                 else None,
             )
         )
-    return CartOut(items=items, total=money(total))
+    items_total = money(total)
+    fee = delivery_fee_for(items_total)
+    return CartOut(
+        items=items,
+        total=items_total,
+        delivery_fee=fee,
+        payable_total=money(items_total + fee),
+    )
 
 
 @router.get("", response_model=CartOut)

@@ -30,6 +30,22 @@ def commission_for(subtotal: Decimal, rate_pct: Decimal) -> Decimal:
     return money(subtotal * rate_pct / Decimal("100"))
 
 
+def delivery_fee_for(items_total: Decimal) -> Decimal:
+    """The delivery fee for an order whose ITEMS total is given: the
+    configured flat fee, waived at or above the free-delivery
+    threshold. An empty/zero cart is never charged a fee. The fee is
+    deliberately computed on the items total only — it is added to the
+    order total afterwards and never enters commission math."""
+    from ..core.config import settings
+
+    items_total = money(items_total)
+    if items_total <= 0:
+        return Decimal("0.00")
+    if items_total >= money(settings.free_delivery_threshold):
+        return Decimal("0.00")
+    return money(settings.delivery_fee_flat)
+
+
 def own_platform(db: Session) -> Platform | None:
     """The marketplace's own platform row (QuickKart) — the non-external
     platform whose prices are the selling prices."""

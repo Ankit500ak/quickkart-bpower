@@ -4,7 +4,11 @@ from sqlalchemy.orm import Session
 
 from ..core.deps import get_current_user
 from ..core.errors import bad_request, conflict, too_many_requests, unauthorized
-from ..core.rate_limit import login_failure_limiter, register_attempt_limiter
+from ..core.rate_limit import (
+    login_account_limiter,
+    login_failure_limiter,
+    register_attempt_limiter,
+)
 from ..core.security import (
     DUMMY_PASSWORD_HASH,
     create_access_token,
@@ -87,7 +91,9 @@ def login(
     # the pair's counter, so a user who finally remembers their
     # password is not punished for earlier typos.
     throttle_key = f"{payload.email}|{_client_ip(request)}"
-    if login_failure_limiter.is_limited(throttle_key):
+    if login_failure_limiter.is_limited(
+        throttle_key
+    ) or login_account_limiter.is_limited(payload.email):
         raise too_many_requests(
             "Too many failed login attempts — please wait a few minutes "
             "and try again"
@@ -98,13 +104,16 @@ def login(
         # timing does not reveal that the email is unregistered (I-07).
         verify_password(payload.password, DUMMY_PASSWORD_HASH)
         login_failure_limiter.record(throttle_key)
+        login_account_limiter.record(payload.email)
         raise unauthorized("Invalid email or password", code="invalid_credentials")
     if not verify_password(payload.password, user.password_hash):
         login_failure_limiter.record(throttle_key)
+        login_account_limiter.record(payload.email)
         raise unauthorized("Invalid email or password", code="invalid_credentials")
     if not user.is_active:
         raise unauthorized("Account is inactive", code="account_inactive")
     login_failure_limiter.clear(throttle_key)
+    login_account_limiter.clear(payload.email)
     return _token_response(user)
 
 
