@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.errors import bad_request, not_found
+from ..core.search import LIKE_ESCAPE, like_pattern
 from ..db.base import get_db
 from ..models.catalog import Category, Product, ProductPrice
 from ..schemas.catalog import (
@@ -134,8 +135,11 @@ def compare_search(
     _check_range(min_price, max_price)
     stmt = _product_query().where(Product.is_active.is_(True))
     if q:
-        like = f"%{q}%"
-        stmt = stmt.where(Product.name.ilike(like) | Product.brand.ilike(like))
+        like = like_pattern(q)
+        stmt = stmt.where(
+            Product.name.ilike(like, escape=LIKE_ESCAPE)
+            | Product.brand.ilike(like, escape=LIKE_ESCAPE)
+        )
     if category:
         stmt = stmt.join(Category, Product.category_id == Category.id).where(
             Category.slug == category

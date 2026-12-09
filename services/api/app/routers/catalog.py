@@ -8,16 +8,19 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from ..core.deps import get_optional_user
 from ..core.errors import not_found
+from ..core.search import LIKE_ESCAPE, like_pattern
 from ..db.base import get_db
 from ..models.catalog import Category, Platform, Product, ProductPrice
+from ..models.users import User
 from ..schemas.catalog import (
     CategoryOut,
     ProductDetailOut,
     ProductListResponse,
     ProductOut,
 )
-from .compare import build_compare_out
+from .compare import build_compare_out, is_public
 
 router = APIRouter(tags=["catalog"])
 
@@ -78,8 +81,11 @@ def list_products(
 ):
     stmt = _marketplace_query()
     if search:
-        like = f"%{search}%"
-        stmt = stmt.where(Product.name.ilike(like) | Product.brand.ilike(like))
+        like = like_pattern(search)
+        stmt = stmt.where(
+            Product.name.ilike(like, escape=LIKE_ESCAPE)
+            | Product.brand.ilike(like, escape=LIKE_ESCAPE)
+        )
     if category:
         stmt = stmt.join(Category, Product.category_id == Category.id).where(
             Category.slug == category
@@ -115,8 +121,29 @@ def list_products(
     )
 
 
+def _detail_visible(product: Product, user: User | None) -> bool:
+    """Product-detail visibility (red-team F-03): the same public gate
+    as list/compare (active + approved vendor or vendor-less), with two
+    authenticated exceptions — an admin can inspect anything, and a
+    vendor can always see their OWN product (e.g. while still pending).
+    Everyone else gets a 404, so existence is not leaked."""
+    if is_public(product):
+        return True
+    if user is None:
+        return False
+    if user.role == "admin":
+        return True
+    return (
+        product.vendor is not None and product.vendor.user_id == user.id
+    )
+
+
 @router.get("/products/{product_id}", response_model=ProductDetailOut)
-def product_detail(product_id: uuid.UUID, db: Session = Depends(get_db)):
+def product_detail(
+    product_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
+):
     product = db.scalar(
         select(Product)
         .where(Product.id == product_id)
@@ -127,7 +154,7 @@ def product_detail(product_id: uuid.UUID, db: Session = Depends(get_db)):
             selectinload(Product.vendor),
         )
     )
-    if product is None:
+    if product is None or not _detail_visible(product, current_user):
         raise not_found("Product not found")
     out = _to_product_out(product)
     compare = build_compare_out(product)
