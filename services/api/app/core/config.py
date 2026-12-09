@@ -20,6 +20,25 @@ class Settings(BaseSettings):
     # origin, e.g. CORS_ORIGINS=https://quickkart-web.vercel.app
     cors_origins: str = "*"
 
+    # Hyperswitch payment layer (see app/payments/ and docs/PAYMENTS.md).
+    # Hyperswitch is an open-source payment ORCHESTRATOR: our API calls
+    # its unified payments API and it routes to an underlying connector
+    # (Razorpay, Stripe, ...) configured in its dashboard. When
+    # HYPERSWITCH_API_KEY is unset, the built-in local test provider
+    # implements the same flow with deterministic test instruments and
+    # every response is labelled test_mode — no real money ever moves
+    # without a real key + connector.
+    hyperswitch_api_key: str | None = None
+    hyperswitch_merchant_id: str | None = None
+    hyperswitch_base_url: str = "https://sandbox.hyperswitch.io"
+    # The business profile's payment_response_hash_key in Hyperswitch;
+    # used to verify the X-Webhook-Signature-512 HMAC on webhooks.
+    hyperswitch_webhook_secret: str | None = None
+    # Where Hyperswitch would redirect a payer who needs an external
+    # action (3-D Secure etc.). The demo has no page for it; it is sent
+    # for API completeness and points back at the storefront.
+    hyperswitch_return_url: str = "https://quickkart-bpower.vercel.app/orders"
+
     @field_validator("database_url", mode="after")
     @classmethod
     def _normalise_database_url(cls, value: str) -> str:

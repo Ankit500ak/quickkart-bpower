@@ -180,7 +180,7 @@ def test_checkout_splits_and_commission_reconciles(
     resp = client.post(
         "/api/v1/orders",
         headers=_auth(customer_token),
-        json={"address": ADDRESS, "payment_method": "mock_card"},
+        json={"address": ADDRESS, "payment_method": "card"},
     )
     assert resp.status_code == 201, resp.text
     order = resp.json()
@@ -227,23 +227,34 @@ def test_checkout_splits_and_commission_reconciles(
     finally:
         db.close()
 
-    # Mock payment: initiated at checkout, confirmed via /pay (simulated).
+    # Payment attempt: initiated at checkout, paid via /pay through
+    # the payment layer (no Hyperswitch key in tests → the local test
+    # provider, so the response must be labelled test_mode).
     payment = order["payments"][0]
     assert _money(payment["amount"]) == Decimal("800.00")
     assert payment["status"] == "initiated"
     assert order["payment_status"] == "pending"
 
     resp = client.post(
-        f"/api/v1/orders/{order['id']}/pay", headers=_auth(customer_token)
+        f"/api/v1/orders/{order['id']}/pay",
+        headers=_auth(customer_token),
+        json={"card_number": "4242424242424242"},
     )
     assert resp.status_code == 200, resp.text
     paid = resp.json()
     assert paid["payment_status"] == "paid"
-    assert paid["payments"][0]["status"] == "success"
+    attempt = paid["payments"][-1]
+    assert attempt["status"] == "success"
+    assert attempt["provider"] == "hyperswitch_test"
+    assert attempt["provider_status"] == "succeeded"
+    assert attempt["test_mode"] is True
+    assert attempt["instrument_label"].endswith("4242")
 
     # Paying twice is a conflict, not a silent success.
     resp = client.post(
-        f"/api/v1/orders/{order['id']}/pay", headers=_auth(customer_token)
+        f"/api/v1/orders/{order['id']}/pay",
+        headers=_auth(customer_token),
+        json={"card_number": "4242424242424242"},
     )
     assert resp.status_code == 409
 
@@ -265,7 +276,7 @@ def test_checkout_decrements_stock_and_freezes_price(
     resp = client.post(
         "/api/v1/orders",
         headers=_auth(customer_token),
-        json={"address": ADDRESS, "payment_method": "mock_upi"},
+        json={"address": ADDRESS, "payment_method": "upi"},
     )
     assert resp.status_code == 201, resp.text
     order = resp.json()
@@ -314,7 +325,7 @@ def test_checkout_with_stock_removed_conflicts(
     resp = client.post(
         "/api/v1/orders",
         headers=_auth(customer_token),
-        json={"address": ADDRESS, "payment_method": "mock_card"},
+        json={"address": ADDRESS, "payment_method": "card"},
     )
     assert resp.status_code == 409
     assert resp.json()["detail"]["code"] == "insufficient_stock"
@@ -469,7 +480,7 @@ def test_cod_order_rejects_online_payment(client, customer_token, fresh_token):
     order = resp.json()
     assert order["payments"][0]["method"] == "cod"
 
-    # The online (simulated) pay endpoint must refuse a COD order...
+    # The online pay endpoint must refuse a COD order...
     resp = client.post(
         f"/api/v1/orders/{order['id']}/pay", headers=_auth(customer_token)
     )

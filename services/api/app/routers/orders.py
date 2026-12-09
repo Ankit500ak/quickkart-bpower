@@ -1,9 +1,10 @@
-"""Customer orders (Task 2): checkout, SIMULATED payment confirmation,
-and order history.
+"""Customer orders (Task 2): checkout, payment, and order history.
 
-Payment honesty: there is no real payment gateway. POST /orders/{id}/pay
-flips the mock payment row to 'success' so the flow can be demonstrated;
-the UI labels it "Simulated payment" and the README says the same.
+Payments run through the provider layer (app/payments/): card/UPI go
+to Hyperswitch when an API key is configured and to the built-in
+local test provider otherwise (responses carry test_mode so the UI
+labels it); 'test' is an instant-success method gated to the seeded
+demo accounts; COD is never payable online. See docs/PAYMENTS.md.
 """
 
 import uuid
@@ -13,12 +14,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.deps import require_role
-from ..core.errors import conflict, not_found
+from ..core.errors import not_found
 from ..db.base import get_db
-from ..models.common import utcnow
 from ..models.orders import Order, OrderItem, VendorSubOrder
 from ..models.users import User, UserCheckoutDetails
-from ..schemas.commerce import CheckoutIn, OrderItemOut, OrderOut, PaymentOut, SubOrderOut
+from ..payments.service import latest_payment, pay_order, payment_out
+from ..schemas.commerce import (
+    CheckoutIn,
+    OrderItemOut,
+    OrderOut,
+    PayIn,
+    PaymentStatusOut,
+    SubOrderOut,
+)
 from ..services.orders import place_order
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -62,15 +70,8 @@ def _order_out(order: Order) -> OrderOut:
         placed_at=order.placed_at,
         sub_orders=sub_orders,
         payments=[
-            PaymentOut(
-                id=p.id,
-                method=p.method,
-                amount=p.amount,
-                status=p.status,
-                provider_ref=p.provider_ref,
-                paid_at=p.paid_at,
-            )
-            for p in order.payments
+            payment_out(p)
+            for p in sorted(order.payments, key=lambda p: p.created_at)
         ],
     )
 
@@ -122,27 +123,37 @@ def checkout(
 @router.post("/{order_id}/pay", response_model=OrderOut)
 def confirm_payment(
     order_id: uuid.UUID,
+    payload: PayIn | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("customer")),
 ):
-    """SIMULATED payment confirmation — no real money moves."""
+    """Pay (or retry) an order's outstanding payment.
+
+    Card/UPI orders take the instrument in the body and run through
+    the active payment provider; a failed attempt stays on the order
+    and calling this again retries with a fresh attempt. COD orders
+    are rejected; the demo-only 'test' method needs no instrument and
+    is gated server-side to demo accounts.
+    """
     order = _own_order(db, order_id, current_user)
-    payment = next((p for p in order.payments if p.status == "initiated"), None)
-    if payment is None:
-        raise conflict("This order has no pending payment", code="payment_not_pending")
-    if payment.method == "cod":
-        # Cash on delivery is settled in cash at the door — the online
-        # (simulated) pay endpoint must never flip it to "paid".
-        raise conflict(
-            "Cash-on-delivery orders are paid in cash at delivery and "
-            "cannot be paid online",
-            code="cod_not_payable_online",
-        )
-    payment.status = "success"
-    payment.paid_at = utcnow()
-    order.payment_status = "paid"
-    db.commit()
+    pay_order(db, order, current_user, payload or PayIn())
     return _order_out(_load_order(db, order.id))
+
+
+@router.get("/{order_id}/payment", response_model=PaymentStatusOut)
+def payment_status(
+    order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("customer")),
+):
+    """The order's latest payment attempt, incl. provider + test_mode."""
+    order = _own_order(db, order_id, current_user)
+    payment = latest_payment(order)
+    return PaymentStatusOut(
+        order_id=order.id,
+        order_payment_status=order.payment_status,
+        payment=payment_out(payment) if payment else None,
+    )
 
 
 @router.get("", response_model=list[OrderOut])

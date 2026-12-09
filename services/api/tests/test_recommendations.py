@@ -55,7 +55,7 @@ def _order_product(client, token, product_id):
     resp = client.post(
         "/api/v1/orders",
         headers=_auth(token),
-        json={"address": ADDRESS, "payment_method": "mock_card"},
+        json={"address": ADDRESS, "payment_method": "card"},
     )
     assert resp.status_code == 201, resp.text
 

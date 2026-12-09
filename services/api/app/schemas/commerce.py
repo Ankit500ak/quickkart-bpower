@@ -58,8 +58,21 @@ class AddressIn(BaseModel):
 
 class CheckoutIn(BaseModel):
     address: AddressIn
-    # Mock gateway only — no real PSP is integrated (README honesty note).
-    payment_method: Literal["mock_card", "mock_upi", "cod"] = "mock_card"
+    # card / upi → the Hyperswitch payment layer (real Hyperswitch when
+    # a key is configured, the built-in test provider otherwise);
+    # cod → cash at the door; test → instant success, DEMO ACCOUNTS
+    # ONLY (server-side gate — see app/payments/service.py).
+    payment_method: Literal["card", "upi", "cod", "test"] = "card"
+
+
+class PayIn(BaseModel):
+    """The instrument for POST /orders/{id}/pay. Exactly one field is
+    used, depending on the order's payment method. The full card number
+    is forwarded to the provider and NEVER stored — only a last-4
+    label is kept (see app/payments/service.py)."""
+
+    card_number: str | None = Field(default=None, max_length=32)
+    upi_id: str | None = Field(default=None, max_length=64)
 
 
 class OrderItemOut(BaseModel):
@@ -87,9 +100,26 @@ class PaymentOut(BaseModel):
     id: uuid.UUID
     method: str
     amount: Decimal
-    status: str  # initiated / success / failed — "success" is SIMULATED
+    status: str  # initiated / processing / success / failed
     provider_ref: str | None
     paid_at: datetime | None
+    # Provider layer (Hyperswitch / local test provider / cod / test).
+    provider: str | None = None
+    provider_payment_id: str | None = None
+    provider_status: str | None = None
+    # True when no real money moved (local test provider, or the
+    # demo-only 'test' method). The UI must label this honestly.
+    test_mode: bool = False
+    instrument_label: str | None = None
+    error_message: str | None = None
+
+
+class PaymentStatusOut(BaseModel):
+    """GET /orders/{id}/payment — the order's latest payment attempt."""
+
+    order_id: uuid.UUID
+    order_payment_status: str
+    payment: PaymentOut | None
 
 
 class OrderOut(BaseModel):

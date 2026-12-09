@@ -154,24 +154,52 @@ class OrderItem(TimestampMixin, Base):
 
 
 class Payment(TimestampMixin, Base):
+    """One row per payment ATTEMPT. A failed card/UPI attempt is kept
+    (status 'failed') and a retry creates a new row, mirroring how a
+    real PSP integration records attempts.
+
+    Card/UPI payments run through the payment-provider layer
+    (app/payments/): Hyperswitch when an API key is configured, the
+    built-in local test provider otherwise. The provider columns below
+    are additive + nullable so pre-existing rows survive the upgrade
+    (see app/db/init_db.py).
+    """
+
     __tablename__ = "payments"
     __table_args__ = (
         CheckConstraint(
-            "method IN ('mock_card', 'mock_upi', 'cod')", name="ck_payments_method"
+            "method IN ('card', 'upi', 'cod', 'test')", name="ck_payments_method"
         ),
         CheckConstraint(
-            "status IN ('initiated', 'success', 'failed')", name="ck_payments_status"
+            "status IN ('initiated', 'processing', 'success', 'failed')",
+            name="ck_payments_status",
         ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
     order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), nullable=False)
-    # Mock gateway only — no real PSP is integrated (see README honesty note).
-    method: Mapped[str] = mapped_column(String(20), default="mock_card", nullable=False)
+    # card / upi → Hyperswitch layer; cod → cash at the door;
+    # test → demo-accounts-only instant success (server-gated).
+    method: Mapped[str] = mapped_column(String(20), default="card", nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="initiated", nullable=False)
     provider_ref: Mapped[str | None] = mapped_column(String(120))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # --- Provider layer (additive, nullable) ---
+    # 'hyperswitch' | 'hyperswitch_test' | 'cod' | 'test'
+    provider: Mapped[str | None] = mapped_column(String(30))
+    # The payment_id we generated and sent to the provider.
+    provider_payment_id: Mapped[str | None] = mapped_column(String(120))
+    # The provider's own status vocabulary, verbatim (e.g. Hyperswitch
+    # 'succeeded' / 'requires_customer_action'); `status` above is our
+    # normalised mapping of it.
+    provider_status: Mapped[str | None] = mapped_column(String(40))
+    # Append-only [{status, provider_status, at, source, event_id?}]
+    status_history: Mapped[list | None] = mapped_column(JSON)
+    # Display-safe instrument label ONLY — "Card •••• 4242", "UPI a@ok".
+    # Full card numbers / VPAs are never persisted.
+    instrument_label: Mapped[str | None] = mapped_column(String(60))
+    error_message: Mapped[str | None] = mapped_column(String(255))
 
     order: Mapped["Order"] = relationship(back_populates="payments")
 

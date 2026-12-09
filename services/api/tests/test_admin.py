@@ -212,7 +212,7 @@ def test_settlements_reconcile_and_settle(client, admin_token, customer_token):
     _add_to_cart(client, customer_token, "Fortune")
     placed = client.post(
         "/api/v1/orders",
-        json={"address": ADDRESS, "payment_method": "mock_card"},
+        json={"address": ADDRESS, "payment_method": "card"},
         headers=_auth(customer_token),
     )
     assert placed.status_code == 201, placed.text

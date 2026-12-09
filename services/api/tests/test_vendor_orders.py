@@ -65,7 +65,7 @@ def _place_order(client, token, searches):
         assert resp.status_code == 200, resp.text
     placed = client.post(
         "/api/v1/orders",
-        json={"address": ADDRESS, "payment_method": "mock_card"},
+        json={"address": ADDRESS, "payment_method": "card"},
         headers=_auth(token),
     )
     assert placed.status_code == 201, placed.text

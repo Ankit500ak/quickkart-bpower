@@ -10,22 +10,23 @@ One transaction does all of it:
 4. Group lines by vendor → one vendor_sub_orders row per vendor, with
    commission from that vendor's rate, plus the matching commissions
    ledger row.
-5. Create the payments row (mock gateway, status 'initiated') and clear
-   the cart.
+5. Create the payments row (status 'initiated'; card/UPI are paid
+   later through the Hyperswitch payment layer, COD stays pending,
+   the demo-only 'test' method is gated below) and clear the cart.
 
 Reconciliation invariant (asserted in tests, REVIEW probe 6):
     order.total_amount == sum(sub_order.subtotal)
     sub_order.commission_amount + sub_order.vendor_payout == subtotal
 """
 
-import secrets
 from collections import defaultdict
 from decimal import Decimal
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
 
-from ..core.errors import bad_request, conflict
+from ..core.demo import is_demo_user
+from ..core.errors import bad_request, conflict, forbidden
 from ..models.catalog import Inventory, Product
 from ..models.common import utcnow
 from ..models.orders import (
@@ -43,6 +44,14 @@ from .pricing import commission_for, is_sellable, money, own_platform_price
 def place_order(
     db: Session, user, address: AddressIn, payment_method: str
 ) -> Order:
+    # The 'test' payment method (instant success) exists only so the
+    # seeded demo accounts can run the flow end to end — reject it
+    # here, in the service, so no caller can bypass the gate.
+    if payment_method == "test" and not is_demo_user(user):
+        raise forbidden(
+            "Test payment is available to demo accounts only",
+            code="test_payment_demo_only",
+        )
     cart = db.scalar(
         select(Cart)
         .where(Cart.user_id == user.id)
@@ -155,15 +164,17 @@ def place_order(
             )
         )
 
-    # Mock payment row — status flips only via POST /orders/{id}/pay,
-    # which is a SIMULATED confirmation (no real gateway exists).
+    # Payment attempt row — paid (or retried) via POST /orders/{id}/pay
+    # through the payment provider layer. COD rows carry provider
+    # 'cod' from the start; card/UPI rows get their provider fields
+    # when the first pay attempt runs.
     db.add(
         Payment(
             order_id=order.id,
             method=payment_method,
             amount=total,
             status="initiated",
-            provider_ref=f"MOCK-{secrets.token_hex(4).upper()}",
+            provider="cod" if payment_method == "cod" else None,
         )
     )
 
