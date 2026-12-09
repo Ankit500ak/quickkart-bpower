@@ -5,7 +5,11 @@
  * called out in docs/EXPLANATION.md.)
  */
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// API addressing (see next.config.ts):
+// - NEXT_PUBLIC_API_URL set (cloud/Vercel): call that origin directly.
+// - Empty/unset (local/tunnel demo): same-origin relative calls, which
+//   next.config.ts rewrites to the local FastAPI process.
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
 
 export class ApiRequestError extends Error {
   status: number;
