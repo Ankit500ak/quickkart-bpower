@@ -40,6 +40,10 @@ class Category(TimestampMixin, Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
     name: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     slug: Mapped[str] = mapped_column(String(140), unique=True, nullable=False)
+    # Storefront rail order (the public /categories listing sorts by this,
+    # then name) — set from the seed list order; admin-created categories
+    # default to 0 and tie-break alphabetically.
+    display_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     parent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("categories.id"))
 
     parent: Mapped["Category | None"] = relationship(remote_side="Category.id")

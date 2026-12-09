@@ -136,4 +136,10 @@ def product_detail(product_id: uuid.UUID, db: Session = Depends(get_db)):
 
 @router.get("/categories", response_model=list[CategoryOut])
 def list_categories(db: Session = Depends(get_db)):
-    return list(db.scalars(select(Category).order_by(Category.name)))
+    # Storefront order (seed display_order), not alphabetical — the rail
+    # leads with Dairy, Bread & Eggs like the Blinkit aisle order.
+    return list(
+        db.scalars(
+            select(Category).order_by(Category.display_order, Category.name)
+        )
+    )

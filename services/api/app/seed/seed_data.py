@@ -40,44 +40,44 @@ PLATFORM_ETA_MINUTES = {"Blinkit": 10, "Zepto": 8, "QuickKart": 15}
 #  {platform: (price, mrp, in_stock)})
 PRODUCTS = [
     # --- The brief's five sample products, at the brief's exact prices ---
-    ("Amul Taaza Toned Milk", "Amul", "dairy-eggs", 500, "ml", "fresh", 50,
+    ("Amul Taaza Toned Milk", "Amul", "dairy-bread-eggs", 500, "ml", "fresh", 50,
      {"Blinkit": (34, 38, True), "Zepto": (32, 38, True), "QuickKart": (33, 38, True)}),
-    ("Tata Salt", "Tata", "staples-grains", 1000, "g", "daily", 100,
+    ("Tata Salt", "Tata", "masala-oil-more", 1000, "g", "daily", 100,
      {"Blinkit": (28, 30, True), "Zepto": (26, 30, True), "QuickKart": (27, 30, True)}),
-    ("Aashirvaad Shudh Chakki Atta", "Aashirvaad", "staples-grains", 5000, "g", "daily", 40,
+    ("Aashirvaad Shudh Chakki Atta", "Aashirvaad", "atta-rice-dal", 5000, "g", "daily", 40,
      {"Blinkit": (265, 299, True), "Zepto": (259, 299, True), "QuickKart": (262, 299, True)}),
-    ("Fortune Sun Lite Sunflower Oil", "Fortune", "oils-ghee", 1000, "ml", "daily", 60,
+    ("Fortune Sun Lite Sunflower Oil", "Fortune", "masala-oil-more", 1000, "ml", "daily", 60,
      {"Blinkit": (145, 160, True), "Zepto": (149, 160, True), "QuickKart": (142, 160, True)}),
-    ("Maggi Masala Noodles", "Maggi", "snacks-instant", 70, "g", "daily", 200,
+    ("Maggi Masala Noodles", "Maggi", "snacks-instant-food", 70, "g", "daily", 200,
      {"Blinkit": (14, 14, True), "Zepto": (15, 15, True), "QuickKart": (14, 14, True)}),
     # --- Additional staples ---
-    ("Amul Curd", "Amul", "dairy-eggs", 400, "g", "fresh", 40,
+    ("Amul Curd", "Amul", "dairy-bread-eggs", 400, "g", "fresh", 40,
      {"Blinkit": (35, 40, True), "Zepto": (33, 40, True), "QuickKart": (34, 40, True)}),
-    ("Amul Butter", "Amul", "dairy-eggs", 100, "g", "fresh", 35,
+    ("Amul Butter", "Amul", "dairy-bread-eggs", 100, "g", "fresh", 35,
      {"Blinkit": (58, 62, True), "Zepto": (56, 62, True), "QuickKart": (57, 62, True)}),
-    ("Farm Eggs", "Farm Fresh", "dairy-eggs", 12, "pc", "fresh", 30,
+    ("Farm Eggs", "Farm Fresh", "dairy-bread-eggs", 12, "pc", "fresh", 30,
      {"Blinkit": (84, 96, True), "Zepto": (90, 96, False), "QuickKart": (86, 96, True)}),
-    ("India Gate Basmati Rice", "India Gate", "staples-grains", 1000, "g", "daily", 45,
+    ("India Gate Basmati Rice", "India Gate", "atta-rice-dal", 1000, "g", "daily", 45,
      {"Blinkit": (145, 175, True), "Zepto": (139, 175, True), "QuickKart": (142, 175, True)}),
-    ("Tata Sampann Toor Dal", "Tata Sampann", "staples-grains", 1000, "g", "daily", 55,
+    ("Tata Sampann Toor Dal", "Tata Sampann", "atta-rice-dal", 1000, "g", "daily", 55,
      {"Blinkit": (165, 189, True), "Zepto": (159, 189, True), "QuickKart": (162, 189, True)}),
-    ("Madhur Sugar", "Madhur", "staples-grains", 1000, "g", "daily", 80,
+    ("Madhur Sugar", "Madhur", "masala-oil-more", 1000, "g", "daily", 80,
      {"Blinkit": (45, 50, True), "Zepto": (44, 50, True), "QuickKart": (45, 50, True)}),
-    ("Onion", "Local", "fresh-produce", 1000, "g", "fresh", 70,
+    ("Onion", "Local", "fruits-vegetables", 1000, "g", "fresh", 70,
      {"Blinkit": (32, 40, True), "Zepto": (29, 40, True), "QuickKart": (30, 40, True)}),
-    ("Potato", "Local", "fresh-produce", 1000, "g", "fresh", 90,
+    ("Potato", "Local", "fruits-vegetables", 1000, "g", "fresh", 90,
      {"Blinkit": (28, 35, True), "Zepto": (30, 35, True), "QuickKart": (27, 35, True)}),
-    ("Robusta Banana", "Local", "fresh-produce", 6, "pc", "fresh", 25,
+    ("Robusta Banana", "Local", "fruits-vegetables", 6, "pc", "fresh", 25,
      {"Blinkit": (48, 60, True), "Zepto": (45, 60, True), "QuickKart": (46, 60, True)}),
-    ("Nescafe Classic Instant Coffee", "Nescafe", "snacks-instant", 45, "g", "daily", 65,
+    ("Nescafe Classic Instant Coffee", "Nescafe", "masala-oil-more", 45, "g", "daily", 65,
      {"Blinkit": (145, 160, True), "Zepto": (140, 160, True), "QuickKart": (143, 160, True)}),
 ]
 
 # Pending vendor's products: exist in the catalog but carry no prices and
 # are not sellable until an admin approves the vendor.
 PENDING_PRODUCTS = [
-    ("Tomato", "Local", "fresh-produce", 500, "g", 20),
-    ("Spinach", "Local", "fresh-produce", 250, "g", 15),
+    ("Tomato", "Local", "fruits-vegetables", 500, "g", 20),
+    ("Spinach", "Local", "fruits-vegetables", 250, "g", 15),
 ]
 
 # Real product photographs shipped with the web app
@@ -118,12 +118,15 @@ PRODUCT_IMAGES = {
     "Spinach": "/products/spinach.jpg",
 }
 
+# Blinkit-style aisle set, in storefront display order (the list index
+# becomes Category.display_order, which the public /categories listing
+# sorts by). Every seeded product sits in exactly one of these.
 CATEGORIES = [
-    ("Dairy & Eggs", "dairy-eggs"),
-    ("Staples & Grains", "staples-grains"),
-    ("Oils & Ghee", "oils-ghee"),
-    ("Fresh Produce", "fresh-produce"),
-    ("Snacks & Instant Foods", "snacks-instant"),
+    ("Dairy, Bread & Eggs", "dairy-bread-eggs"),
+    ("Fruits & Vegetables", "fruits-vegetables"),
+    ("Atta, Rice & Dal", "atta-rice-dal"),
+    ("Masala, Oil & More", "masala-oil-more"),
+    ("Snacks & Instant Food", "snacks-instant-food"),
 ]
 
 
@@ -153,7 +156,8 @@ def seed(db: Session) -> dict:
     db.add_all(platforms.values())
 
     categories = {
-        slug: Category(name=name, slug=slug) for name, slug in CATEGORIES
+        slug: Category(name=name, slug=slug, display_order=index)
+        for index, (name, slug) in enumerate(CATEGORIES)
     }
     db.add_all(categories.values())
 

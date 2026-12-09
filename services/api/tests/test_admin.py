@@ -126,7 +126,7 @@ def _vendor_id_by_store(client, admin_token, store_name):
 
 def _new_product_payload(client):
     categories = client.get("/api/v1/categories").json()
-    dairy = next(c for c in categories if c["slug"] == "dairy-eggs")
+    dairy = next(c for c in categories if c["slug"] == "dairy-bread-eggs")
     return {
         "name": "Approval Test Cheese",
         "brand": "TestCo",

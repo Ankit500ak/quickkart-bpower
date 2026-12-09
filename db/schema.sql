@@ -5,6 +5,7 @@ CREATE TABLE categories (
 	id UUID NOT NULL, 
 	name VARCHAR(120) NOT NULL, 
 	slug VARCHAR(140) NOT NULL, 
+	display_order INTEGER NOT NULL, 
 	parent_id UUID, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 

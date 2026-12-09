@@ -162,7 +162,7 @@ def managed_product(client, admin_token):
         client, admin_token, "mgmt-vendor@demo.in", "Mgmt Test Store"
     )
     categories = client.get("/api/v1/categories").json()
-    dairy = next(c for c in categories if c["slug"] == "dairy-eggs")
+    dairy = next(c for c in categories if c["slug"] == "dairy-bread-eggs")
     created = client.post(
         "/api/v1/vendor/products",
         json={
