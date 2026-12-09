@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SiteHeader />
             <div className="flex-1">{children}</div>
             <footer className="mt-4 border-t border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-              <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+              <div className="mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 sm:py-6">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <span className="flex h-7 w-7 items-center justify-center rounded-md bg-cart text-sm font-black text-white italic">
                     Q
