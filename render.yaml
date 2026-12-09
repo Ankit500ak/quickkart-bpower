@@ -8,9 +8,13 @@
 #
 # After the first deploy:
 #   1. Note the API origin (e.g. https://quickkart-api.onrender.com).
-#   2. Set CORS_ORIGINS below to the real Vercel frontend origin and
-#      redeploy (it ships with a placeholder so the first boot works).
+#   2. CORS_ORIGINS below is the real Vercel frontend origin — keep it
+#      in sync if the frontend domain ever changes (syncing this
+#      blueprint overwrites the dashboard value).
 #   3. On Vercel, set NEXT_PUBLIC_API_URL to the API origin.
+#   4. AFTER the evaluation window: set SEED_DEMO_ACCOUNTS to false
+#      and delete/rotate the demo accounts (red-team F-01) — they
+#      include a full admin with a published password.
 # Note: Render's free Postgres expires after 30 days; upgrade the
 # database plan (or export/recreate it) for a permanent deployment.
 
@@ -39,10 +43,17 @@ services:
         generateValue: true
       - key: JWT_EXPIRE_MINUTES
         value: "120"
-      # Placeholder — replace with the real Vercel origin after the
-      # frontend is deployed, then redeploy this service.
+      # The real Vercel production origin (verified live). Syncing
+      # this blueprint writes this value, so it must stay correct.
       - key: CORS_ORIGINS
-        value: https://quickkart-web.vercel.app
+        value: https://quickkart-bpower.vercel.app
+      # Demo accounts (admin@demo.in etc., password published in the
+      # submission pack) are seeded ONLY because this is explicitly
+      # true — the code default is off (red-team F-01/D-2). This is
+      # for the EVALUATION WINDOW ONLY: turn it off (and rotate or
+      # delete the demo accounts) as soon as evaluation ends.
+      - key: SEED_DEMO_ACCOUNTS
+        value: "true"
       # Hyperswitch payment layer (docs/PAYMENTS.md). sync: false =
       # Render prompts for the values at blueprint apply / they are
       # set later in the dashboard; no keys live in this repo. Until

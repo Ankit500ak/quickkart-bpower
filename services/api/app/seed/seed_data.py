@@ -21,6 +21,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core.config import settings
 from ..core.security import hash_password
 from ..db.base import SessionLocal
 from ..models.catalog import Category, Inventory, Platform, Product, ProductPrice
@@ -258,6 +259,18 @@ def seed(db: Session) -> dict:
 
 
 def main() -> None:
+    # Demo accounts (incl. a full admin with a published password) are
+    # created ONLY when explicitly opted in (red-team F-01/D-2). The
+    # evaluation deployment sets SEED_DEMO_ACCOUNTS=true in render.yaml
+    # / docker-compose; everywhere else the seed is a no-op so a fresh
+    # deployment never silently gains public demo logins. Tests call
+    # seed() directly and are unaffected by this gate.
+    if not settings.seed_demo_accounts:
+        print(
+            "Seed skipped: SEED_DEMO_ACCOUNTS is not enabled "
+            "(demo accounts are opt-in)."
+        )
+        return
     db = SessionLocal()
     try:
         result = seed(db)

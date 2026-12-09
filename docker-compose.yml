@@ -19,7 +19,15 @@ services:
     build: ./services/api
     environment:
       DATABASE_URL: postgresql+psycopg://quickkart:quickkart@postgres:5432/quickkart
-      JWT_SECRET: dev-secret-change-me
+      # No secret is baked into this file: pass your own via the shell
+      # (JWT_SECRET=... docker compose up) — or leave it unset and the
+      # explicit local-dev hatch below lets the stack boot for
+      # localhost use only. Never reuse ALLOW_DEV_SECRET outside local.
+      JWT_SECRET: ${JWT_SECRET:-}
+      ALLOW_DEV_SECRET: "1"
+      # This compose stack IS the local demo: opt into the demo
+      # accounts (incl. the published-password admin) explicitly.
+      SEED_DEMO_ACCOUNTS: "true"
       JWT_EXPIRE_MINUTES: "120"
     ports:
       - "8000:8000"

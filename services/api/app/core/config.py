@@ -1,5 +1,22 @@
-from pydantic import field_validator
+import sys
+
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The placeholder that used to ship as the default JWT secret
+# (red-team D-3). It is now treated as "no secret": any settings load
+# that still carries it — or no secret at all — refuses to boot unless
+# the explicit local-dev escape hatch below is set.
+LEGACY_DEFAULT_JWT_SECRET = "dev-secret-change-me"
+
+# CORS default (red-team F-07/D-8): the production storefront origin
+# plus the local dev frontends. Deliberately NOT "*": if the env var
+# is ever lost, the API fails closed instead of opening to every
+# origin with credentials allowed.
+DEFAULT_CORS_ORIGINS = (
+    "https://quickkart-bpower.vercel.app,"
+    "http://localhost:3000,http://localhost:3100"
+)
 
 
 class Settings(BaseSettings):
@@ -11,9 +28,22 @@ class Settings(BaseSettings):
     # In docker/production this is a Postgres URL (see .env.example);
     # managed-provider URLs are normalised by the validator below.
     database_url: str = "sqlite:///./quickkart.db"
-    jwt_secret: str = "dev-secret-change-me"
+    # No usable default: empty means "not set" and the validator below
+    # refuses to boot (D-3). Production gets a generated secret from
+    # the host (render.yaml: generateValue); local dev either sets a
+    # real JWT_SECRET or opts into ALLOW_DEV_SECRET=1.
+    jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 120
+    # Explicit local-development escape hatch for the JWT-secret check.
+    # NEVER set this on a deployed service.
+    allow_dev_secret: bool = False
+    # Demo-data seeding is opt-in (red-team F-01/D-2): the seed entry
+    # point creates the demo accounts (incl. a full admin with a
+    # published password) only when this is explicitly true. The
+    # evaluation deployment sets it in render.yaml; it must be turned
+    # off once evaluation ends, and new deployments default to off.
+    seed_demo_accounts: bool = False
 
     # Auth throttling (app/core/rate_limit.py): failed-login lockout
     # per (email, IP) pair, and a light per-IP ceiling on registration
@@ -24,10 +54,11 @@ class Settings(BaseSettings):
     register_max_attempts: int = 60
     register_window_seconds: int = 3600
 
-    # Comma-separated browser origins allowed by CORS. "*" (the default)
-    # keeps local dev friction-free; production sets the exact frontend
-    # origin, e.g. CORS_ORIGINS=https://quickkart-web.vercel.app
-    cors_origins: str = "*"
+    # Comma-separated browser origins allowed by CORS. The default is
+    # the production frontend + local dev origins (see
+    # DEFAULT_CORS_ORIGINS above); a deployment can override with the
+    # CORS_ORIGINS env var.
+    cors_origins: str = DEFAULT_CORS_ORIGINS
 
     # Hyperswitch payment layer (see app/payments/ and docs/PAYMENTS.md).
     # Hyperswitch is an open-source payment ORCHESTRATOR: our API calls
@@ -61,10 +92,29 @@ class Settings(BaseSettings):
             value = "postgresql+psycopg://" + value[len("postgresql://"):]
         return value
 
+    @model_validator(mode="after")
+    def _require_real_jwt_secret(self) -> "Settings":
+        if self.jwt_secret in ("", LEGACY_DEFAULT_JWT_SECRET):
+            if not self.allow_dev_secret:
+                raise ValueError(
+                    "JWT_SECRET is unset (or still the old placeholder). "
+                    "Set JWT_SECRET to a long random value, or set "
+                    "ALLOW_DEV_SECRET=1 for local development only."
+                )
+            print(
+                "WARNING: running with a missing/placeholder JWT_SECRET "
+                "because ALLOW_DEV_SECRET=1 — local development only, "
+                "never deploy like this.",
+                file=sys.stderr,
+            )
+        return self
+
     @property
     def cors_origin_list(self) -> list[str]:
         origins = [o.strip() for o in self.cors_origins.split(",") if o.strip()]
-        return origins or ["*"]
+        if origins:
+            return origins
+        return [o.strip() for o in DEFAULT_CORS_ORIGINS.split(",")]
 
 
 settings = Settings()

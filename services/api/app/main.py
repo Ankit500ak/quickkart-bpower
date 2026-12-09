@@ -38,8 +38,9 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        # CORS_ORIGINS env (comma-separated); defaults to "*" for local
-        # dev, production sets the exact frontend origin.
+        # CORS_ORIGINS env (comma-separated); the code default is the
+        # production frontend origin + local dev origins — never "*"
+        # (red-team F-07/D-8: fail closed if the env var is lost).
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["*"],
