@@ -122,6 +122,15 @@ def test_checkout_with_saved_address(client):
     snapshot = placed.json()["address_snapshot"]
     assert snapshot["line1"] == "9, Office Tower"
     assert snapshot["pincode"] == "122002"
+    # Clean up the order: this module runs before test_admin.py in
+    # the shared session DB, whose settlement assertions are exact —
+    # cancelling zeroes this order's commission contribution.
+    cancelled = client.post(
+        f"/api/v1/orders/{placed.json()['id']}/cancel",
+        json={},
+        headers=_auth(token),
+    )
+    assert cancelled.status_code == 200, cancelled.text
 
 
 def test_checkout_with_someone_elses_address_id_is_404(client):
