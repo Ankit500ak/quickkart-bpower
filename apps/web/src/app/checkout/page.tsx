@@ -399,20 +399,22 @@ export default function CheckoutPage() {
                   className="mt-0.5 h-4 w-4 shrink-0 accent-cart"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{title}</span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="font-medium">{title}</span>
+                    {pill && (
+                      <span
+                        className={`pill text-white ${
+                          value === "test" ? "bg-violet-500" : "bg-sky-600"
+                        }`}
+                      >
+                        {pill}
+                      </span>
+                    )}
+                  </span>
                   <span className="block text-sm text-neutral-500">
                     {note}
                   </span>
                 </span>
-                {pill && (
-                  <span
-                    className={`pill text-white ml-auto ${
-                      value === "test" ? "bg-violet-500" : "bg-sky-600"
-                    }`}
-                  >
-                    {pill}
-                  </span>
-                )}
               </label>
             ))}
           </div>
