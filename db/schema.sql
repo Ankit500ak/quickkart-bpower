@@ -214,6 +214,7 @@ CREATE TABLE product_prices (
 	price NUMERIC(10, 2) NOT NULL, 
 	mrp NUMERIC(10, 2), 
 	in_stock BOOLEAN NOT NULL, 
+	delivery_eta_minutes INTEGER, 
 	image_url VARCHAR(1000), 
 	source_url VARCHAR(1000), 
 	source VARCHAR(20) NOT NULL, 

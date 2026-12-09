@@ -115,6 +115,7 @@ class ZeptoCollector(BaseCollector):
                     in_stock=bool(item.get("in_stock", True)),
                     image_url=item.get("image_url"),
                     source_url=item.get("source_url"),
+                    delivery_eta_minutes=item.get("delivery_eta_minutes"),
                     raw=item,
                 )
             )
@@ -206,6 +207,7 @@ class ZeptoCollector(BaseCollector):
                         "in_stock": l.in_stock,
                         "image_url": l.image_url,
                         "source_url": l.source_url,
+                        "delivery_eta_minutes": l.delivery_eta_minutes,
                     }
                     for l in listings
                 ]

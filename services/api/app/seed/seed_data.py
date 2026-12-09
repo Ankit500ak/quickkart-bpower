@@ -29,6 +29,13 @@ from ..models.users import User, Vendor
 
 DEMO_PASSWORD = "demo1234"
 
+# Typical delivery promise per platform, in minutes — the platforms'
+# own advertised ballparks (Blinkit ~10, Zepto ~8, our own marketplace
+# ~15). Stored per price row because the brief treats delivery time as
+# part of the "price"; like the prices, these are snapshot values from
+# seed time, not live measurements.
+PLATFORM_ETA_MINUTES = {"Blinkit": 10, "Zepto": 8, "QuickKart": 15}
+
 # (name, brand, category_slug, qty_value, unit, vendor_key, stock,
 #  {platform: (price, mrp, in_stock)})
 PRODUCTS = [
@@ -161,6 +168,7 @@ def seed(db: Session) -> dict:
                     price=Decimal(price),
                     mrp=Decimal(mrp),
                     in_stock=in_stock,
+                    delivery_eta_minutes=PLATFORM_ETA_MINUTES[platform_name],
                     source="vendor" if platform_name == "QuickKart" else "seed",
                     fetched_at=now,
                 )

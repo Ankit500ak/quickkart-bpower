@@ -64,6 +64,11 @@ export default function PriceRows({ prices }: { prices: PriceOut[] }) {
           ) : (
             <span className="pill pill-red">Out of stock</span>
           )}
+          {p.delivery_eta_minutes != null && (
+            <span className="text-xs font-medium text-neutral-500">
+              Delivery in ~{p.delivery_eta_minutes} min
+            </span>
+          )}
           <span className="ml-auto flex items-center gap-2 text-xs text-neutral-400">
             updated {timeAgo(p.fetched_at)}
             {p.source === "live" ? (

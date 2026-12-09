@@ -473,6 +473,7 @@ def update_product(
                 product_id=product.id,
                 platform_id=platform.id,
                 price=data.get("price") or data.get("mrp") or 0,
+                delivery_eta_minutes=15,  # own-platform promise (seed value)
                 source="vendor",
             )
             db.add(price_row)

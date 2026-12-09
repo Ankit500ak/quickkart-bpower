@@ -124,6 +124,11 @@ class ProductPrice(TimestampMixin, Base):
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     mrp: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     in_stock: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # The brief's Task 1 context: "delivery times are a crucial part of
+    # the 'price' in quick commerce" — so the platform's typical delivery
+    # promise (minutes) is a per-row fact shown next to the price. NULL
+    # when the source payload did not carry one.
+    delivery_eta_minutes: Mapped[int | None] = mapped_column(Integer)
     # Per-listing facts from the source payload (a price is a fact about a
     # product *on a platform*, so the listing's image and its verifiable
     # source URL live on this row, not on the canonical product).

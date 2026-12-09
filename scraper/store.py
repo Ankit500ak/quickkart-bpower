@@ -78,6 +78,8 @@ def upsert_listings(db, platform_name: str, listings: list[RawListing], source: 
         row.price = Decimal(str(listing.price))
         row.mrp = Decimal(str(listing.mrp)) if listing.mrp is not None else None
         row.in_stock = listing.in_stock
+        if listing.delivery_eta_minutes is not None:
+            row.delivery_eta_minutes = listing.delivery_eta_minutes
         row.image_url = listing.image_url
         row.source_url = listing.source_url
         row.source = source

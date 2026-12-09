@@ -12,6 +12,7 @@ class PriceOut(BaseModel):
     mrp: Decimal | None
     discount_pct: Decimal | None
     in_stock: bool
+    delivery_eta_minutes: int | None = None
     source: str
     image_url: str | None = None
     source_url: str | None = None

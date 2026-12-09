@@ -74,6 +74,7 @@ export interface PriceOut {
   mrp: Money | null;
   discount_pct: Money | null;
   in_stock: boolean;
+  delivery_eta_minutes: number | null;
   source: string;
   image_url: string | null;
   source_url: string | null;

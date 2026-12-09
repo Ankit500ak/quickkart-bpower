@@ -37,6 +37,10 @@ from ..services.pricing import own_platform
 
 router = APIRouter(prefix="/vendor", tags=["vendor"])
 
+# Our own marketplace's typical delivery promise, stamped on price rows
+# vendors create (seed uses the same value — see seed_data.py).
+OWN_PLATFORM_ETA_MINUTES = 15
+
 
 def _vendor_of(db: Session, user: User) -> Vendor:
     vendor = db.scalar(select(Vendor).where(Vendor.user_id == user.id))
@@ -183,6 +187,7 @@ def create_product(
             price=payload.price,
             mrp=payload.mrp,
             in_stock=payload.stock_qty > 0,
+            delivery_eta_minutes=OWN_PLATFORM_ETA_MINUTES,
             source="vendor",
             fetched_at=utcnow(),
         )
@@ -230,6 +235,7 @@ def update_product(
                 product_id=product.id,
                 platform_id=platform.id,
                 price=data.get("price") or data.get("mrp") or 0,
+                delivery_eta_minutes=OWN_PLATFORM_ETA_MINUTES,
                 source="vendor",
             )
             db.add(price_row)

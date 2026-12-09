@@ -28,6 +28,9 @@ class RawListing:
     image_url: str | None = None
     # A URL a human can open to verify this listing on the platform.
     source_url: str | None = None
+    # The platform's delivery promise for this listing, when the payload
+    # carries one (delivery time is part of the "price" — see brief).
+    delivery_eta_minutes: int | None = None
     raw: dict = field(default_factory=dict)
 
 
@@ -35,6 +38,7 @@ _NAME_KEYS = ("name", "title", "product_name", "productName")
 _PRICE_KEYS = ("price", "selling_price", "sellingPrice", "discounted_price")
 _MRP_KEYS = ("mrp", "mrp_price", "mrpPrice", "original_price", "strike_price")
 _URL_KEYS = ("product_url", "url", "link", "pdp_url")
+_ETA_KEYS = ("delivery_eta_minutes", "eta_minutes", "delivery_time_minutes", "eta")
 
 
 def _as_money(value) -> float | None:
@@ -90,6 +94,12 @@ def listing_from_dict(platform: str, d: dict, base_url: str = "") -> RawListing 
     elif isinstance(d.get("availability"), str):
         in_stock = "instock" in d["availability"].lower().replace(" ", "")
 
+    eta = _first(d, _ETA_KEYS)
+    eta_minutes = (
+        int(eta) if isinstance(eta, (int, float)) and not isinstance(eta, bool)
+        else None
+    )
+
     return RawListing(
         platform=platform,
         name=name.strip(),
@@ -98,6 +108,7 @@ def listing_from_dict(platform: str, d: dict, base_url: str = "") -> RawListing 
         in_stock=in_stock,
         image_url=image,
         source_url=url,
+        delivery_eta_minutes=eta_minutes,
         raw=d,
     )
 

@@ -58,6 +58,7 @@ def build_compare_out(product: Product, platform_filter: str | None = None) -> C
             mrp=p.mrp,
             discount_pct=p.discount_pct,
             in_stock=p.in_stock,
+            delivery_eta_minutes=p.delivery_eta_minutes,
             source=p.source,
             image_url=p.image_url or product.image_url,
             source_url=p.source_url,
