@@ -127,6 +127,20 @@ class PaymentStatusOut(BaseModel):
     payment: PaymentOut | None
 
 
+class RefundOut(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    payment_id: uuid.UUID | None
+    sub_order_id: uuid.UUID | None
+    amount: Decimal
+    status: str  # succeeded | processing | failed | pending_manual
+    provider: str
+    provider_refund_id: str | None
+    reason: str | None
+    breakdown: dict | None  # {"items": "…", "delivery_fee": "…"}
+    created_at: datetime
+
+
 class OrderOut(BaseModel):
     id: uuid.UUID
     status: str
@@ -139,6 +153,7 @@ class OrderOut(BaseModel):
     placed_at: datetime
     sub_orders: list[SubOrderOut]
     payments: list[PaymentOut]
+    refunds: list[RefundOut] = []
 
 
 # --- Customer-facing order view --------------------------------------------
@@ -168,3 +183,4 @@ class CustomerOrderOut(BaseModel):
     placed_at: datetime
     sub_orders: list[CustomerSubOrderOut]
     payments: list[PaymentOut]
+    refunds: list[RefundOut] = []

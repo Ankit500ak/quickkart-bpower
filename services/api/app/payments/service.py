@@ -18,8 +18,9 @@ from sqlalchemy.orm import Session
 from ..core.demo import is_demo_user
 from ..core.errors import bad_request, conflict, forbidden
 from ..models.common import utcnow
-from ..models.orders import Order, Payment
-from ..schemas.commerce import PayIn, PaymentOut
+from ..models.orders import Order, Payment, Refund
+from ..schemas.commerce import PayIn, PaymentOut, RefundOut
+from ..services.pricing import money
 from . import get_provider
 from .base import PaymentOutcome
 
@@ -268,6 +269,136 @@ def pay_order(db: Session, order: Order, user, instrument: PayIn) -> Payment:
         metadata={"order_id": str(order.id)},
     )
     return _apply_outcome(db, order, attempt, outcome, source="pay")
+
+
+# --- Refunds ---------------------------------------------------------------
+
+
+def successful_payment(order: Order) -> Payment | None:
+    """The attempt that actually took money, if any."""
+    successes = [p for p in order.payments if p.status == "success"]
+    if not successes:
+        return None
+    return sorted(successes, key=lambda p: p.created_at)[-1]
+
+
+def refund_out(refund: Refund) -> RefundOut:
+    return RefundOut(
+        id=refund.id,
+        order_id=refund.order_id,
+        payment_id=refund.payment_id,
+        sub_order_id=refund.sub_order_id,
+        amount=refund.amount,
+        status=refund.status,
+        provider=refund.provider,
+        provider_refund_id=refund.provider_refund_id,
+        reason=refund.reason,
+        breakdown=refund.breakdown,
+        created_at=refund.created_at,
+    )
+
+
+def new_provider_refund_id() -> str:
+    return "ref_" + uuid.uuid4().hex[:26]
+
+
+def refund_order_amount(
+    db: Session,
+    order: Order,
+    *,
+    amount: Decimal,
+    reason: str,
+    sub_order_id: uuid.UUID | None = None,
+    breakdown: dict | None = None,
+) -> Refund:
+    """Refund `amount` of an order's successful payment through the
+    provider layer and record it in the refunds ledger.
+
+    - Card/UPI (Hyperswitch or local test provider): the provider's
+      refund action runs; only a 'succeeded' outcome counts toward
+      order.refunded_amount (a 'processing' refund is recorded but not
+      counted until confirmed — the demo providers settle instantly).
+    - Demo 'test' payments: refunded instantly in-ledger.
+    - COD: no online money exists, so the refund is recorded as
+      'pending_manual' — a payout the business must make by hand. It
+      never counts toward refunded_amount (nothing was collected
+      online), and payment_status is left untouched.
+
+    The caller owns the surrounding transaction semantics for stock /
+    commission; this function commits the refund + order updates.
+    """
+    amount = money(amount)
+    if amount <= 0:
+        raise bad_request("Refund amount must be positive", code="invalid_refund")
+
+    payment = successful_payment(order)
+    if payment is None:
+        cod = next((p for p in order.payments if p.method == "cod"), None)
+        if cod is not None:
+            refund = Refund(
+                order_id=order.id,
+                payment_id=cod.id,
+                sub_order_id=sub_order_id,
+                amount=amount,
+                status="pending_manual",
+                provider="cod",
+                reason=reason,
+                breakdown=breakdown,
+            )
+            db.add(refund)
+            db.commit()
+            db.refresh(refund)
+            return refund
+        raise conflict(
+            "This order has no successful payment to refund",
+            code="nothing_to_refund",
+        )
+
+    already = money(order.refunded_amount or Decimal("0"))
+    if already + amount > money(payment.amount):
+        raise conflict(
+            "Refund exceeds the amount actually paid on this order",
+            code="refund_exceeds_payment",
+        )
+
+    refund = Refund(
+        order_id=order.id,
+        payment_id=payment.id,
+        sub_order_id=sub_order_id,
+        amount=amount,
+        status="processing",
+        provider=payment.provider or payment.method,
+        reason=reason,
+        breakdown=breakdown,
+    )
+    db.add(refund)
+    db.flush()
+
+    if payment.method == "test" or payment.provider == "test":
+        refund.status = "succeeded"
+        refund.provider = "test"
+        refund.provider_refund_id = "test_" + uuid.uuid4().hex[:24]
+    else:
+        provider = get_provider()
+        outcome = provider.refund(
+            payment_id=payment.provider_payment_id or "",
+            refund_id=new_provider_refund_id(),
+            amount_paise=int((amount * Decimal("100")).to_integral_value()),
+            reason=reason,
+        )
+        refund.status = outcome.status
+        refund.provider = provider.name
+        refund.provider_refund_id = outcome.provider_refund_id
+        if outcome.error_message:
+            refund.reason = f"{reason} — {outcome.error_message}"[:255]
+
+    if refund.status == "succeeded":
+        order.refunded_amount = money(already + amount)
+        if order.refunded_amount >= money(payment.amount):
+            order.payment_status = "refunded"
+    db.commit()
+    db.refresh(refund)
+    return refund
 
 
 def refresh_payment(db: Session, order: Order, payment: Payment) -> Payment:

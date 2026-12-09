@@ -9,6 +9,7 @@ from .orders import (
     Order,
     OrderItem,
     Payment,
+    Refund,
     VendorSubOrder,
 )
 from .users import User, Vendor
@@ -28,5 +29,6 @@ __all__ = [
     "OrderItem",
     "Payment",
     "Commission",
+    "Refund",
     "PriceFetchJob",
 ]

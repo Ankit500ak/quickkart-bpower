@@ -18,7 +18,7 @@ from ..core.errors import not_found
 from ..db.base import get_db
 from ..models.orders import Order, OrderItem, VendorSubOrder
 from ..models.users import User, UserCheckoutDetails
-from ..payments.service import latest_payment, pay_order, payment_out
+from ..payments.service import latest_payment, pay_order, payment_out, refund_out
 from ..schemas.commerce import (
     CheckoutIn,
     CustomerOrderOut,
@@ -54,6 +54,12 @@ def _payments_out(order: Order) -> list:
     ]
 
 
+def _refunds_out(order: Order) -> list:
+    return [
+        refund_out(r) for r in sorted(order.refunds, key=lambda r: r.created_at)
+    ]
+
+
 def _order_out(order: Order) -> OrderOut:
     """Full order view INCLUDING platform economics (commission /
     payout). Admin-facing only — the admin router reuses this builder.
@@ -86,6 +92,7 @@ def _order_out(order: Order) -> OrderOut:
         placed_at=order.placed_at,
         sub_orders=sub_orders,
         payments=_payments_out(order),
+        refunds=_refunds_out(order),
     )
 
 
@@ -113,6 +120,7 @@ def _customer_order_out(order: Order) -> CustomerOrderOut:
             for sub in sorted(order.sub_orders, key=lambda s: s.created_at)
         ],
         payments=_payments_out(order),
+        refunds=_refunds_out(order),
     )
 
 
@@ -126,6 +134,7 @@ def _load_order(db: Session, order_id: uuid.UUID) -> Order | None:
             selectinload(Order.sub_orders).selectinload(VendorSubOrder.vendor),
             selectinload(Order.sub_orders).selectinload(VendorSubOrder.commission),
             selectinload(Order.payments),
+            selectinload(Order.refunds),
         )
     )
 

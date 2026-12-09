@@ -31,7 +31,7 @@ use Hyperswitch's SDK so raw card data never touches this server).
 
 import httpx
 
-from .base import PaymentOutcome, map_provider_status
+from .base import PaymentOutcome, RefundOutcome, map_provider_status, map_refund_status
 
 # Sandbox-only stand-ins for instrument fields the demo UI does not
 # collect. Documented in docs/PAYMENTS.md go-live steps.
@@ -151,3 +151,33 @@ class HyperswitchClient:
 
     def retrieve(self, payment_id: str) -> PaymentOutcome:
         return self._outcome(self._request("GET", f"/payments/{payment_id}"))
+
+    def refund(
+        self,
+        *,
+        payment_id: str,
+        refund_id: str,
+        amount_paise: int,
+        reason: str | None,
+    ) -> RefundOutcome:
+        # Hyperswitch refunds: POST /refunds {payment_id, refund_id,
+        # amount (smallest unit), reason, metadata}. The response
+        # carries refund_id + a refund-vocabulary status.
+        body = {
+            "payment_id": payment_id,
+            "refund_id": refund_id,
+            "amount": amount_paise,
+            "reason": reason or "customer_request",
+            "refund_type": "instant",
+            "metadata": {"source": "quickkart"},
+        }
+        resp = self._request("POST", "/refunds", json=body)
+        provider_status = str(resp.get("status", "failed"))
+        error = resp.get("error") or {}
+        return RefundOutcome(
+            provider_status=provider_status,
+            status=map_refund_status(provider_status),
+            provider_refund_id=resp.get("refund_id") or refund_id,
+            error_code=error.get("code"),
+            error_message=error.get("message"),
+        )

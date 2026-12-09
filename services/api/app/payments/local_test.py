@@ -22,7 +22,7 @@ Deterministic test instruments (also shown in the checkout UI):
     Any other UPI id           → failed (invalid test instrument)
 """
 
-from .base import PaymentOutcome
+from .base import PaymentOutcome, RefundOutcome
 
 _SUCCESS_CARD = "4242424242424242"
 _DECLINE_CARD = "4000000000000002"
@@ -106,6 +106,22 @@ class LocalTestProvider:
         # service layer reading the stored row; reaching this method
         # means there is nothing new to report.
         return PaymentOutcome(provider_status="processing", status="processing")
+
+    def refund(
+        self,
+        *,
+        payment_id: str,
+        refund_id: str,
+        amount_paise: int,
+        reason: str | None,
+    ) -> RefundOutcome:
+        # Deterministic: test refunds settle immediately, like a
+        # sandbox refund that succeeds synchronously.
+        return RefundOutcome(
+            provider_status="succeeded",
+            status="succeeded",
+            provider_refund_id=f"test_{refund_id}",
+        )
 
 
 def make_webhook_event(payment_id: str, provider_status: str, event_id: str) -> dict:

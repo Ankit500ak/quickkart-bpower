@@ -38,6 +38,30 @@ class PaymentOutcome:
     error_message: str | None = None
 
 
+@dataclass
+class RefundOutcome:
+    """The normalised result of one provider refund call."""
+
+    provider_status: str  # provider vocabulary, verbatim
+    status: str  # internal: succeeded | processing | failed
+    provider_refund_id: str | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+
+
+def map_refund_status(provider_status: str) -> str:
+    """Translate a provider refund status into ours. Refunds speak a
+    slightly different vocabulary from payments (succeeded, not
+    success); unknown states are 'processing', never 'succeeded' —
+    a refund is only counted once the provider confirms it."""
+    value = (provider_status or "").strip().lower()
+    if value in ("succeeded", "success", "successful"):
+        return "succeeded"
+    if value in ("failed", "failure", "rejected", "cancelled"):
+        return "failed"
+    return "processing"
+
+
 _STATUS_MAP = {
     "succeeded": "success",
     "failed": "failed",
@@ -79,4 +103,16 @@ class PaymentProvider(Protocol):
     def retrieve(self, payment_id: str) -> PaymentOutcome:
         """Fetch the provider's current state for a payment
         (Hyperswitch: GET /payments/{payment_id})."""
+        ...
+
+    def refund(
+        self,
+        *,
+        payment_id: str,
+        refund_id: str,
+        amount_paise: int,
+        reason: str | None,
+    ) -> RefundOutcome:
+        """Refund (part of) a succeeded payment
+        (Hyperswitch: POST /refunds)."""
         ...

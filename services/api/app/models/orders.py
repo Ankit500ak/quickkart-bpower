@@ -118,6 +118,7 @@ class Order(TimestampMixin, Base):
         back_populates="order", cascade="all, delete-orphan"
     )
     payments: Mapped[list["Payment"]] = relationship(back_populates="order")
+    refunds: Mapped[list["Refund"]] = relationship(back_populates="order")
 
 
 class VendorSubOrder(TimestampMixin, Base):
@@ -237,6 +238,58 @@ class Commission(TimestampMixin, Base):
     payout_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     settled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the sub-order is cancelled: the ledger row is zeroed
+    # (amounts kept reconcilable) and, if it had already been settled,
+    # the reversal is a clawback the admin sees in the audit log.
+    reversed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     sub_order: Mapped["VendorSubOrder"] = relationship(back_populates="commission")
     vendor: Mapped["Vendor"] = relationship()
+
+
+class Refund(TimestampMixin, Base):
+    """One row per refund issued against an order (real-world gap #4).
+
+    Refunds are created by the cancellation flow (or an admin action)
+    and executed through the payment-provider layer against the
+    order's successful payment. A partial cancellation of a
+    multi-vendor order refunds only that sub-order's subtotal; the
+    delivery fee is refunded only when the whole order cancels.
+
+    Statuses: 'succeeded' (provider confirmed — counts toward
+    orders.refunded_amount), 'processing' (provider accepted, not yet
+    confirmed — does NOT count yet), 'failed' (provider refused),
+    'pending_manual' (COD: no online payment exists, so the refund is
+    a cash/UPI payout the business must make by hand — the row is the
+    worklist entry).
+    """
+
+    __tablename__ = "refunds"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('succeeded', 'processing', 'failed', 'pending_manual')",
+            name="ck_refunds_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), nullable=False)
+    payment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("payments.id"))
+    # The sub-order whose cancellation caused this refund; null for an
+    # order-level refund (e.g. the delivery-fee part of a full cancel
+    # is recorded on the last sub-order's refund via `breakdown`).
+    sub_order_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("vendor_sub_orders.id")
+    )
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="processing", nullable=False)
+    # 'hyperswitch' | 'hyperswitch_test' | 'test' | 'cod'
+    provider: Mapped[str] = mapped_column(String(30), nullable=False)
+    provider_refund_id: Mapped[str | None] = mapped_column(String(120))
+    reason: Mapped[str | None] = mapped_column(String(255))
+    # {"items": "33.00", "delivery_fee": "25.00"} — what the amount is
+    # made of, so a full-order refund reconciles line by line.
+    breakdown: Mapped[dict | None] = mapped_column(JSON)
+
+    order: Mapped["Order"] = relationship(back_populates="refunds")
+    payment: Mapped["Payment | None"] = relationship()
