@@ -128,11 +128,11 @@ export default function AdminCategoriesPage() {
         <p className="mt-4 text-sm text-neutral-500">Loading…</p>
       ) : (
         <div className="card mt-5 overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[440px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 text-xs tracking-wide text-neutral-400 uppercase dark:border-neutral-800">
-                <th className="px-4 py-3 font-bold">Name</th>
-                <th className="px-4 py-3 font-bold">Slug</th>
+                <th className="sticky left-0 z-20 bg-white px-4 py-3 font-bold dark:bg-neutral-900">Name</th>
+                <th className="hidden px-4 py-3 font-bold sm:table-cell">Slug</th>
                 <th className="px-4 py-3 font-bold">Products</th>
                 <th className="px-4 py-3 font-bold">Actions</th>
               </tr>
@@ -143,29 +143,29 @@ export default function AdminCategoriesPage() {
                   key={c.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-800/60"
                 >
-                  <td className="px-4 py-3">
+                  <td className="sticky left-0 z-10 bg-white px-4 py-3 dark:bg-neutral-900">
                     <input
                       value={renames[c.id] ?? c.name}
                       onChange={(e) =>
                         setRenames((r) => ({ ...r, [c.id]: e.target.value }))
                       }
-                      className="input w-56 px-2 py-1"
+                      className="input w-40 px-2 py-1 sm:w-56"
                       aria-label={`Name for ${c.name}`}
                     />
                   </td>
-                  <td className="px-4 py-3 text-neutral-500">{c.slug}</td>
+                  <td className="hidden px-4 py-3 text-neutral-500 sm:table-cell">{c.slug}</td>
                   <td className="px-4 py-3">{c.product_count}</td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2">
                       <button
                         onClick={() => rename(c)}
-                        className="rounded-md bg-cart px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-cart-deep"
+                        className="inline-flex min-h-10 items-center justify-center rounded-md bg-cart px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-cart-deep sm:min-h-0"
                       >
                         Rename
                       </button>
                       <button
                         onClick={() => remove(c)}
-                        className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950/40"
+                        className="inline-flex min-h-10 items-center justify-center rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 sm:min-h-0 dark:border-red-800 dark:hover:bg-red-950/40"
                       >
                         Delete
                       </button>

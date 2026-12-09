@@ -244,7 +244,7 @@ export default function VendorOrdersPage() {
                   <button
                     onClick={() => updateStatus(sub)}
                     disabled={busyId === sub.id}
-                    className="rounded-md bg-cart px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-cart-deep disabled:opacity-60"
+                    className="inline-flex min-h-10 items-center justify-center rounded-md bg-cart px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-cart-deep disabled:opacity-60 sm:min-h-0"
                   >
                     {busyId === sub.id ? "Saving…" : "Update status"}
                   </button>

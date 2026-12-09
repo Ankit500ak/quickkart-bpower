@@ -114,12 +114,12 @@ export default function AdminProductsPage() {
         <p className="mt-4 text-sm text-neutral-500">Loading…</p>
       ) : (
         <div className="card mt-4 overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[780px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 text-xs tracking-wide text-neutral-400 uppercase dark:border-neutral-800">
-                <th className="px-4 py-3 font-bold">Product</th>
+                <th className="sticky left-0 z-20 bg-white px-4 py-3 font-bold dark:bg-neutral-900">Product</th>
                 <th className="px-4 py-3 font-bold">Vendor</th>
-                <th className="px-4 py-3 font-bold">Category</th>
+                <th className="hidden px-4 py-3 font-bold lg:table-cell">Category</th>
                 <th className="px-4 py-3 font-bold">Price (₹)</th>
                 <th className="px-4 py-3 font-bold">Stock</th>
                 <th className="px-4 py-3 font-bold">Status</th>
@@ -132,14 +132,14 @@ export default function AdminProductsPage() {
                   key={p.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-800/60"
                 >
-                  <td className="px-4 py-3">
+                  <td className="sticky left-0 z-10 min-w-48 bg-white px-4 py-3 dark:bg-neutral-900">
                     <span className="font-medium">{p.name}</span>
                     <span className="block text-xs text-neutral-400">
                       {p.brand} · {p.quantity_label} · MRP {inr(p.mrp)}
                     </span>
                   </td>
-                  <td className="px-4 py-3">{p.vendor_store ?? "—"}</td>
-                  <td className="px-4 py-3">{p.category ?? "—"}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{p.vendor_store ?? "—"}</td>
+                  <td className="hidden px-4 py-3 lg:table-cell">{p.category ?? "—"}</td>
                   <td className="px-4 py-3">
                     <input
                       value={rowEdits[p.id]?.price ?? ""}
@@ -177,30 +177,30 @@ export default function AdminProductsPage() {
                       aria-label={`Stock for ${p.name}`}
                     />
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     {p.is_active ? (
                       <span className="pill pill-green">active</span>
                     ) : (
                       <span className="pill pill-neutral">inactive</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     <div className="flex gap-2">
                       <button
                         onClick={() => saveRow(p)}
-                        className="rounded-md bg-cart px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-cart-deep"
+                        className="inline-flex min-h-10 items-center justify-center rounded-md bg-cart px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-cart-deep sm:min-h-0"
                       >
                         Save
                       </button>
                       <button
                         onClick={() => toggleActive(p)}
-                        className="rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium transition hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                        className="inline-flex min-h-10 items-center justify-center rounded-md border border-neutral-300 px-2.5 py-1 text-xs font-medium transition hover:bg-neutral-50 sm:min-h-0 dark:border-neutral-700 dark:hover:bg-neutral-800"
                       >
                         {p.is_active ? "Deactivate" : "Activate"}
                       </button>
                       <button
                         onClick={() => remove(p)}
-                        className="rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950/40"
+                        className="inline-flex min-h-10 items-center justify-center rounded-md border border-red-300 px-2.5 py-1 text-xs font-medium text-red-600 transition hover:bg-red-50 sm:min-h-0 dark:border-red-800 dark:hover:bg-red-950/40"
                       >
                         Delete
                       </button>

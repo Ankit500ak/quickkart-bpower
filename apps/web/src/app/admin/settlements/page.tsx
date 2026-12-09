@@ -54,10 +54,10 @@ export default function AdminSettlementsPage() {
       )}
       {data && (
         <div className="card mt-4 overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[620px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 text-xs tracking-wide text-neutral-400 uppercase dark:border-neutral-800">
-                <th className="px-4 py-3 font-bold">Vendor</th>
+                <th className="sticky left-0 z-20 bg-white px-4 py-3 font-bold dark:bg-neutral-900">Vendor</th>
                 <th className="px-4 py-3 font-bold">Sub-orders</th>
                 <th className="px-4 py-3 font-bold">Gross</th>
                 <th className="px-4 py-3 font-bold">Commission</th>
@@ -72,15 +72,15 @@ export default function AdminSettlementsPage() {
                   key={v.vendor_id}
                   className="border-b border-neutral-100 dark:border-neutral-800/60"
                 >
-                  <td className="px-4 py-3 font-semibold">{v.store_name}</td>
+                  <td className="sticky left-0 z-10 min-w-40 bg-white px-4 py-3 font-semibold whitespace-nowrap dark:bg-neutral-900">{v.store_name}</td>
                   <td className="px-4 py-3">{v.sub_orders}</td>
-                  <td className="px-4 py-3">{inr(v.gross)}</td>
-                  <td className="px-4 py-3">{inr(v.commission)}</td>
-                  <td className="px-4 py-3">{inr(v.payout)}</td>
-                  <td className="px-4 py-3 text-neutral-500">
+                  <td className="px-4 py-3 whitespace-nowrap">{inr(v.gross)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{inr(v.commission)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{inr(v.payout)}</td>
+                  <td className="px-4 py-3 text-neutral-500 whitespace-nowrap">
                     {inr(v.settled_payout)}
                   </td>
-                  <td className="px-4 py-3 font-semibold">
+                  <td className="px-4 py-3 font-semibold whitespace-nowrap">
                     {inr(v.pending_payout)}
                   </td>
                 </tr>
@@ -88,13 +88,13 @@ export default function AdminSettlementsPage() {
             </tbody>
             <tfoot>
               <tr className="bg-neutral-50 font-bold dark:bg-neutral-800/50">
-                <td className="px-4 py-3">Totals</td>
+                <td className="sticky left-0 z-10 bg-neutral-50 px-4 py-3 dark:bg-neutral-800">Totals</td>
                 <td className="px-4 py-3">—</td>
-                <td className="px-4 py-3">{inr(data.totals.gross)}</td>
-                <td className="px-4 py-3">{inr(data.totals.commission)}</td>
-                <td className="px-4 py-3">{inr(data.totals.payout)}</td>
-                <td className="px-4 py-3">{inr(data.totals.settled_payout)}</td>
-                <td className="px-4 py-3">{inr(data.totals.pending_payout)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{inr(data.totals.gross)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{inr(data.totals.commission)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{inr(data.totals.payout)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{inr(data.totals.settled_payout)}</td>
+                <td className="px-4 py-3 whitespace-nowrap">{inr(data.totals.pending_payout)}</td>
               </tr>
             </tfoot>
           </table>
@@ -114,10 +114,10 @@ export default function AdminSettlementsPage() {
       )}
       {commissions !== null && commissions.length > 0 && (
         <div className="card mt-4 overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[580px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 text-xs tracking-wide text-neutral-400 uppercase dark:border-neutral-800">
-                <th className="px-4 py-3 font-bold">Vendor</th>
+                <th className="sticky left-0 z-20 bg-white px-4 py-3 font-bold dark:bg-neutral-900">Vendor</th>
                 <th className="px-4 py-3 font-bold">Gross</th>
                 <th className="px-4 py-3 font-bold">Rate</th>
                 <th className="px-4 py-3 font-bold">Commission</th>
@@ -132,8 +132,8 @@ export default function AdminSettlementsPage() {
                   key={c.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-800/60"
                 >
-                  <td className="px-4 py-3 font-semibold">{c.store_name}</td>
-                  <td className="px-4 py-3">{inr(c.gross_amount)}</td>
+                  <td className="sticky left-0 z-10 min-w-40 bg-white px-4 py-3 font-semibold whitespace-nowrap dark:bg-neutral-900">{c.store_name}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">{inr(c.gross_amount)}</td>
                   <td className="px-4 py-3">
                     {Number(c.rate_applied).toFixed(0)}%
                   </td>
@@ -153,7 +153,7 @@ export default function AdminSettlementsPage() {
                       <button
                         disabled={busyId === c.id}
                         onClick={() => settle(c.id)}
-                        className="btn-primary px-3 py-1.5 text-sm"
+                        className="btn-primary min-h-10 px-3 py-1.5 text-sm whitespace-nowrap sm:min-h-0"
                       >
                         Mark settled
                       </button>

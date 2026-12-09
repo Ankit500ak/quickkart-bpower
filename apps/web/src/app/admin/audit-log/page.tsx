@@ -65,10 +65,10 @@ export default function AdminAuditLogPage() {
         <p className="mt-4 text-neutral-500">No audit entries yet.</p>
       ) : (
         <div className="card mt-4 overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 text-xs tracking-wide text-neutral-400 uppercase dark:border-neutral-800">
-                <th className="px-4 py-3 font-bold">When</th>
+                <th className="sticky left-0 z-20 bg-white px-4 py-3 font-bold dark:bg-neutral-900">When</th>
                 <th className="px-4 py-3 font-bold">Admin</th>
                 <th className="px-4 py-3 font-bold">Action</th>
                 <th className="px-4 py-3 font-bold">Entity</th>
@@ -81,7 +81,7 @@ export default function AdminAuditLogPage() {
                   key={r.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-800/60"
                 >
-                  <td className="px-4 py-3 whitespace-nowrap text-neutral-500">
+                  <td className="sticky left-0 z-10 bg-white px-4 py-3 whitespace-nowrap text-neutral-500 dark:bg-neutral-900">
                     {timeAgo(r.created_at)}
                   </td>
                   <td className="px-4 py-3">
@@ -96,7 +96,7 @@ export default function AdminAuditLogPage() {
                   <td className="px-4 py-3 text-neutral-500">
                     {r.entity_type} · {r.entity_id.slice(0, 8)}…
                   </td>
-                  <td className="max-w-72 px-4 py-3 text-neutral-500">
+                  <td className="max-w-72 min-w-52 px-4 py-3 text-neutral-500">
                     {r.detail ? (
                       <code className="text-xs break-words">
                         {JSON.stringify(r.detail)}

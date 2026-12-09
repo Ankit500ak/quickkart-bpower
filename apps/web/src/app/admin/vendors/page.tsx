@@ -75,14 +75,14 @@ export default function AdminVendorsPage() {
       )}
       {vendors !== null && vendors.length > 0 && (
         <div className="card mt-5 overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[620px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 text-xs tracking-wide text-neutral-400 uppercase dark:border-neutral-800">
-                <th className="px-4 py-3 font-bold">Store</th>
+                <th className="sticky left-0 z-20 bg-white px-4 py-3 font-bold dark:bg-neutral-900">Store</th>
                 <th className="px-4 py-3 font-bold">Owner</th>
                 <th className="px-4 py-3 font-bold">Status</th>
                 <th className="px-4 py-3 font-bold">Commission</th>
-                <th className="px-4 py-3 font-bold">Products</th>
+                <th className="hidden px-4 py-3 font-bold md:table-cell">Products</th>
                 <th className="px-4 py-3 font-bold">Action</th>
               </tr>
             </thead>
@@ -92,7 +92,7 @@ export default function AdminVendorsPage() {
                   key={v.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-800/60"
                 >
-                  <td className="px-4 py-3">
+                  <td className="sticky left-0 z-10 min-w-44 bg-white px-4 py-3 dark:bg-neutral-900">
                     <p className="font-semibold">{v.store_name}</p>
                     {v.description && (
                       <p className="max-w-60 truncate text-xs text-neutral-400">
@@ -112,21 +112,21 @@ export default function AdminVendorsPage() {
                   <td className="px-4 py-3">
                     {Number(v.commission_rate).toFixed(0)}%
                   </td>
-                  <td className="px-4 py-3">{v.product_count}</td>
-                  <td className="px-4 py-3">
+                  <td className="hidden px-4 py-3 md:table-cell">{v.product_count}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
                     {v.status === "pending" ? (
                       <span className="flex gap-2">
                         <button
                           disabled={busyId === v.id}
                           onClick={() => act(v.id, "approve")}
-                          className="btn-primary px-3 py-1.5 text-sm"
+                          className="btn-primary min-h-10 px-3 py-1.5 text-sm sm:min-h-0"
                         >
                           Approve
                         </button>
                         <button
                           disabled={busyId === v.id}
                           onClick={() => act(v.id, "reject")}
-                          className="rounded-lg bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-100 disabled:opacity-50 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-900"
+                          className="inline-flex min-h-10 items-center justify-center rounded-lg bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-700 ring-1 ring-red-200 hover:bg-red-100 disabled:opacity-50 sm:min-h-0 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-900"
                         >
                           Reject
                         </button>

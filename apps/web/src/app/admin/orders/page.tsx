@@ -63,15 +63,15 @@ export default function AdminOrdersPage() {
         <p className="mt-4 text-sm text-neutral-500">No orders yet.</p>
       ) : (
         <div className="card mt-4 overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[640px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 text-xs tracking-wide text-neutral-400 uppercase dark:border-neutral-800">
-                <th className="px-4 py-3 font-bold">Customer</th>
+                <th className="sticky left-0 z-20 bg-white px-4 py-3 font-bold dark:bg-neutral-900">Customer</th>
                 <th className="px-4 py-3 font-bold">Vendors</th>
                 <th className="px-4 py-3 font-bold">Total</th>
                 <th className="px-4 py-3 font-bold">Order status</th>
                 <th className="px-4 py-3 font-bold">Payment</th>
-                <th className="px-4 py-3 font-bold">Placed</th>
+                <th className="hidden px-4 py-3 font-bold md:table-cell">Placed</th>
                 <th className="px-4 py-3 font-bold" />
               </tr>
             </thead>
@@ -81,7 +81,7 @@ export default function AdminOrdersPage() {
                   key={o.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-800/60"
                 >
-                  <td className="px-4 py-3">
+                  <td className="sticky left-0 z-10 min-w-44 bg-white px-4 py-3 dark:bg-neutral-900">
                     <span className="font-semibold">{o.customer_name}</span>
                     <span className="block text-xs text-neutral-400">
                       {o.customer_email}
@@ -94,14 +94,14 @@ export default function AdminOrdersPage() {
                       {o.sub_order_count === 1 ? "" : "s"}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-semibold">
+                  <td className="px-4 py-3 font-semibold whitespace-nowrap">
                     {inr(o.total_amount)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     <span className="pill pill-amber">{o.status}</span>
                   </td>
-                  <td className="px-4 py-3">{o.payment_status}</td>
-                  <td className="px-4 py-3 text-neutral-500">
+                  <td className="px-4 py-3 whitespace-nowrap">{o.payment_status}</td>
+                  <td className="hidden px-4 py-3 text-neutral-500 md:table-cell">
                     {new Date(o.placed_at).toLocaleString("en-IN")}
                   </td>
                   <td className="px-4 py-3">

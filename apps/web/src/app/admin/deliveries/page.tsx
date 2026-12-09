@@ -116,10 +116,10 @@ export default function AdminDeliveriesPage() {
         </p>
       ) : (
         <div className="card mt-3 overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[400px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 text-xs tracking-wide text-neutral-400 uppercase dark:border-neutral-800">
-                <th className="px-4 py-3 font-bold">Partner</th>
+                <th className="sticky left-0 z-20 bg-white px-4 py-3 font-bold dark:bg-neutral-900">Partner</th>
                 <th className="px-4 py-3 font-bold">Deliveries</th>
                 <th className="px-4 py-3 font-bold">Cash held</th>
               </tr>
@@ -130,9 +130,9 @@ export default function AdminDeliveriesPage() {
                   key={r.partner_id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-800/60"
                 >
-                  <td className="px-4 py-3 font-semibold">{r.partner_name}</td>
+                  <td className="sticky left-0 z-10 min-w-40 bg-white px-4 py-3 font-semibold whitespace-nowrap dark:bg-neutral-900">{r.partner_name}</td>
                   <td className="px-4 py-3">{r.deliveries}</td>
-                  <td className="px-4 py-3 font-semibold">
+                  <td className="px-4 py-3 font-semibold whitespace-nowrap">
                     {inr(r.cod_pending)}
                   </td>
                 </tr>
