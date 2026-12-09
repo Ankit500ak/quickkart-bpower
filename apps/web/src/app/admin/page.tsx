@@ -75,6 +75,16 @@ export default function AdminOverviewPage() {
               value={inr(data.unsettled_payout)}
               sub="Owed to vendors, not yet settled"
             />
+            <StatCard
+              label="Low-stock products"
+              value={String(data.low_stock_products)}
+              sub={
+                data.low_stock_products > 0
+                  ? "At or below their vendor's alert threshold"
+                  : "Nothing running low"
+              }
+              accent={data.low_stock_products > 0}
+            />
           </div>
 
           {data.vendors_pending > 0 && (

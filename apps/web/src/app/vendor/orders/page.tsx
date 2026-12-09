@@ -51,7 +51,12 @@ export default function VendorOrdersPage() {
   }, []);
 
   useEffect(() => {
-    if (user?.role === "vendor") load();
+    if (user?.role !== "vendor") return;
+    load();
+    // New-order polling: refresh the board every 20s so a fresh
+    // checkout shows up without a manual reload.
+    const t = setInterval(load, 20000);
+    return () => clearInterval(t);
   }, [user, load]);
 
   async function updateStatus(sub: VendorSubOrder) {
@@ -123,6 +128,23 @@ export default function VendorOrdersPage() {
 
       {error && <p className="alert-error mt-4">{error}</p>}
       {notice && <p className="alert-success mt-4">{notice}</p>}
+
+      {orders !== null && orders.some((o) => o.status === "placed") && (
+        <div className="alert-success mt-4 flex flex-wrap items-center gap-2">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-600" />
+          </span>
+          <strong>
+            {orders.filter((o) => o.status === "placed").length} new
+            order(s)
+          </strong>
+          <span>
+            waiting to be confirmed — this page refreshes automatically
+            every 20 seconds.
+          </span>
+        </div>
+      )}
 
       {orders === null ? (
         <p className="mt-6 text-neutral-500">Loading orders…</p>

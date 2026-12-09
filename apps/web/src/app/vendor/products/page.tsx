@@ -249,6 +249,35 @@ export default function VendorProductsPage() {
         <p className="alert-success mt-4">{notice}</p>
       )}
 
+      {products !== null &&
+        products.filter(
+          (p) =>
+            p.stock_qty !== null &&
+            p.low_stock_threshold !== null &&
+            p.stock_qty <= p.low_stock_threshold
+        ).length > 0 && (
+          <section className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
+            <h2 className="font-semibold text-amber-800 dark:text-amber-300">
+              Low stock — restock soon
+            </h2>
+            <ul className="mt-2 space-y-1 text-sm text-amber-900 dark:text-amber-200">
+              {products
+                .filter(
+                  (p) =>
+                    p.stock_qty !== null &&
+                    p.low_stock_threshold !== null &&
+                    p.stock_qty <= p.low_stock_threshold
+                )
+                .map((p) => (
+                  <li key={p.id}>
+                    {p.name} — <strong>{p.stock_qty} left</strong> (alert at{" "}
+                    {p.low_stock_threshold})
+                  </li>
+                ))}
+            </ul>
+          </section>
+        )}
+
       <section className="card mt-8 p-5 sm:p-6">
         <h2 className="text-xl font-semibold">
           {editingId ? "Edit product" : "Add a product"}

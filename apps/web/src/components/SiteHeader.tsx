@@ -135,9 +135,17 @@ export default function SiteHeader() {
               </Link>
             ))}
             {user?.role === "customer" && (
-              <Link href="/orders" className={navCls("/orders")}>
-                Orders
-              </Link>
+              <>
+                <Link href="/orders" className={navCls("/orders")}>
+                  Orders
+                </Link>
+                <Link href="/favourites" className={navCls("/favourites")}>
+                  Favourites
+                </Link>
+                <Link href="/addresses" className={navCls("/addresses")}>
+                  Addresses
+                </Link>
+              </>
             )}
             {user?.role === "vendor" && (
               <>
@@ -153,7 +161,18 @@ export default function SiteHeader() {
                 >
                   Vendor orders
                 </Link>
+                <Link
+                  href="/vendor/profile"
+                  className={navCls("/vendor/profile")}
+                >
+                  Store profile
+                </Link>
               </>
+            )}
+            {user?.role === "delivery" && (
+              <Link href="/delivery" className={navCls("/delivery")}>
+                Delivery dashboard
+              </Link>
             )}
             {user?.role === "admin" && (
               <Link href="/admin" className={navCls("/admin")}>

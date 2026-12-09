@@ -15,9 +15,11 @@ const TABS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/vendors", label: "Vendor approvals" },
   { href: "/admin/orders", label: "Orders" },
+  { href: "/admin/deliveries", label: "Deliveries" },
   { href: "/admin/products", label: "Products" },
   { href: "/admin/categories", label: "Categories" },
   { href: "/admin/settlements", label: "Settlements" },
+  { href: "/admin/audit-log", label: "Audit log" },
 ];
 
 export default function AdminGate({ children }: { children: ReactNode }) {
