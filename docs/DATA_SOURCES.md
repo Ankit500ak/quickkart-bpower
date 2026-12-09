@@ -93,6 +93,61 @@ From that point the UI shows the row with a green **LIVE** badge and a
 **Source ↗** link, so anyone can open the platform page and verify the
 price and image directly — which is exactly what the labels are for.
 
+## Product images — real packshots, fetched from this environment
+
+Prices could not be fetched live from this US-egress VM (above), but
+product **images** could. On 9 Dec 2026 all 17 seeded products were
+given real photographs, shipped locally in
+`apps/web/public/products/<slug>.jpg|png` and wired in via the seed's
+`PRODUCT_IMAGES` map. A photo is a product-level visual only — it
+never changes a price row's `source` label, and no price was taken
+from an image listing.
+
+### Methods tried, measured from this VM
+
+| Method | Result |
+|---|---|
+| **Blinkit CDN direct** (`cdn.grofers.com`, real URLs recovered from the search index, e.g. the Amul Taaza listing `prid/561270`) | **Blocked.** Cloudflare 403 ("Attention Required") for plain HTTP, browser headers, and the `cdn-cgi/image` resize variant alike — the CDN host is bot-walled from this egress, not just the storefront. Headless Chromium could not even open a tunnel through this VM's egress proxy. |
+| **Zepto CDN direct** (`cdn.zeptonow.com`) | **Works.** Unlike the `zepto.com` storefront (AWS WAF), the image CDN serves files directly — the Tata Sampann Toor Dal packshot below came from Zepto itself in 1.33s. Only one seeded product's Zepto CDN URL was recoverable from the index, so this lane alone could not cover the catalog. |
+| **Search-index discovery + retailer-CDN fetch (the method used)** | **Fastest workable.** A search-engine image index is queried per product (~0.7s/search); it returns the original image URL on whatever CDN hosts the packshot — Zepto, Swiggy Instamart, BigBasket (`bbassets`), Amazon's media CDN, and smaller retailer CDNs all serve files to this egress. Each candidate was downloaded, magic-byte-checked and eyeballed against the seeded product/pack size before acceptance (one rejection: an "eggs" result that was a photo of *empty* cartons). **17/17 products, ~1.7s average per image, ~30s of fetching in total.** |
+| **Third-party scraper APIs** (DataBlue Blinkit Product/Scraper API, api.sh Blinkit Search) | Report-only: both return images + prices as JSON, but both need an account, an API key and paid credits. Not signed up for; not needed for images. They remain an option if live *prices* are ever wanted without an Indian connection. |
+| **India-side collector run** (Ankit's Docker, `--live`) | Still the fallback — and the only route that produces genuine `live` **price** rows. |
+
+Every accepted image was then **verified product-by-product**: the
+downloaded file was looked at and checked against the seeded product
+— same brand, same variant, same pack size (pack text read off the
+photo where printed: "SALTED" + the 100 g listing for the butter,
+"1Kg" on the Madhur pouch, "Masala" + the 70 g serve line on the
+Maggi pack, "45 gm" on the Nescafé Classic listing, "1 kg" on the
+Tata Sampann pack, "12 EGGS" on the egg carton). Two candidates were
+**rejected** in this pass and re-fetched: an Amul Butter shot that
+turned out to be the green **unsalted export** pack, and an eggs shot
+that showed empty cartons rather than eggs. A wrong photo is worse
+than the drawn illustration, so anything unverifiable would have
+stayed on the SVG fallback — in the event, all 17 verified.
+
+### Per-product image provenance (fetched 9 Dec 2026)
+
+| Product | CDN host | Fetch | Source URL |
+|---|---|---|---|
+| Amul Taaza Toned Milk | m.media-amazon.com | 0.79s | https://m.media-amazon.com/images/I/81jBZSGusFL._AC_SL384_.jpg |
+| Tata Salt | m.media-amazon.com | 0.88s | https://m.media-amazon.com/images/I/614mm2hYHyL._AC_SL640_.jpg |
+| Aashirvaad Shudh Chakki Atta | cdn.justgotochef.com | 2.12s | https://cdn.justgotochef.com/uploads/1534421707-Aashirvaad-Shudh%20Chakki%20Atta-Front.jpg?w=268&h=274&fit=crop |
+| Fortune Sun Lite Sunflower Oil | cdn.dotpe.in | 2.82s | http://cdn.dotpe.in/longtail/store-items/8254871/nOlCrthI.jpeg |
+| Maggi Masala Noodles | m.media-amazon.com | 1.19s | https://m.media-amazon.com/images/I/71T0QfFl+3L.jpg |
+| Amul Curd | instamart-media-assets.swiggy.com | 1.53s | https://instamart-media-assets.swiggy.com/swiggy/image/upload/fl_lossy,f_auto,q_auto,w_1200,h_630/NI_CATALOG/IMAGES/CIW/2024/3/21/b9e49037-6d14-4e8f-bfc2-fa822b6d1b7f_curd_2Z098URK36_AL1.png |
+| Amul Butter | osmcart.in | 1.54s | https://osmcart.in/storage/2023/11/amul-butter-salted-100g-1.jpg |
+| Farm Eggs | 131268224.cdn6.editmysite.com | 0.86s | https://131268224.cdn6.editmysite.com/uploads/1/3/1/2/131268224/s988596285247667158_p2114_i1_w960.jpeg |
+| India Gate Basmati Rice | cdn.freshngreen.online | 2.06s | https://cdn.freshngreen.online/assets/uploads/product/7271.jpg |
+| Tata Sampann Toor Dal | cdn.zeptonow.com | 1.33s | https://cdn.zeptonow.com/production///tr:w-640,ar-1000-1000,pr-true,f-auto,q-80/cms/product_variant/685d8745-e4d5-4a1f-a459-7115bd4d1891.jpeg |
+| Madhur Sugar | www.bbassets.com | 4.13s | https://www.bbassets.com/media/uploads/p/xl/244096_6-madhur-sugar-refined.jpg |
+| Onion | thefreshdelivery.co.uk | 1.78s | http://thefreshdelivery.co.uk/cdn/shop/products/onions1_1200x1200.jpg?v=1752549599 |
+| Potato | m.media-amazon.com | 0.84s | https://m.media-amazon.com/images/I/41ZptAiD3EL.jpg |
+| Robusta Banana | www.bbassets.com | 3.16s | https://www.bbassets.com/media/uploads/p/xxl/10000027-4_6-fresho-banana-robusta.jpg |
+| Nescafe Classic Instant Coffee | bd-live-21.slatic.net | 2.97s | https://bd-live-21.slatic.net/kf/S252540ee00b44c5cae31c154610ed45cF.jpg |
+| Tomato | d31f1ehqijlcua.cloudfront.net | 1.14s | https://d31f1ehqijlcua.cloudfront.net/n/f/8/0/9/f809b0252923a750abef0b544b69ff0c1ec9c51a_FreshVegetables_499775_04.jpg |
+| Spinach | cdn.prod.website-files.com | 0.8s | https://cdn.prod.website-files.com/62305b652c19ea5fafa8152f/64147b484ddd3ffc3d88c25e_%E0%B9%84%E0%B8%A1%E0%B9%88%E0%B8%A1%E0%B8%B7%E0%B8%8A%E0%B8%B7%E0%B9%88%E0%B8%AD%20(768%20%C3%97%201024px)%20(5).jpg |
+
 ## Parser tests without live access
 
 The parsers are covered by tests in

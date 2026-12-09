@@ -1,5 +1,6 @@
 """Product images (audit Task 1 GAP): every SEEDED product carries a
-locally shipped pack illustration, and every compare price row
+locally shipped real product photograph (retailer-CDN packshot,
+provenance in docs/DATA_SOURCES.md), and every compare price row
 resolves to a renderable image (its own listing image, else the
 product's). The referenced files must actually exist in the web app's
 public/ folder — a URL that 404s is the letter-tile bug in disguise.
