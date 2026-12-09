@@ -214,13 +214,15 @@ CREATE TABLE product_prices (
 	price NUMERIC(10, 2) NOT NULL, 
 	mrp NUMERIC(10, 2), 
 	in_stock BOOLEAN NOT NULL, 
+	image_url VARCHAR(1000), 
+	source_url VARCHAR(1000), 
 	source VARCHAR(20) NOT NULL, 
 	fetched_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	updated_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	PRIMARY KEY (id), 
 	CONSTRAINT uq_price_product_platform UNIQUE (product_id, platform_id), 
-	CONSTRAINT ck_prices_source CHECK (source IN ('seed', 'scraper', 'vendor')), 
+	CONSTRAINT ck_prices_source CHECK (source IN ('seed', 'scraper', 'vendor', 'live')), 
 	FOREIGN KEY(product_id) REFERENCES products (id), 
 	FOREIGN KEY(platform_id) REFERENCES platforms (id)
 );

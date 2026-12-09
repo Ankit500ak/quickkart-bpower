@@ -13,6 +13,8 @@ class PriceOut(BaseModel):
     discount_pct: Decimal | None
     in_stock: bool
     source: str
+    image_url: str | None = None
+    source_url: str | None = None
     fetched_at: datetime
     is_lowest: bool = False
 

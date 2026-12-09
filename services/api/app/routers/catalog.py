@@ -36,7 +36,9 @@ def _to_product_out(product: Product) -> ProductOut:
         name=product.name,
         brand=product.brand,
         description=product.description,
-        image_url=product.image_url,
+        # The listing's own image (from the price row's payload) wins over
+        # the canonical product image when both exist.
+        image_url=(own_price.image_url if own_price else None) or product.image_url,
         quantity_label=product.quantity_label,
         category=product.category.name if product.category else None,
         vendor_store=product.vendor.store_name if product.vendor else None,

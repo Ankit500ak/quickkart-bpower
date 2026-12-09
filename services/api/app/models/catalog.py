@@ -31,7 +31,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from ..db.base import Base
 from .common import TimestampMixin, new_uuid, utcnow
 
-PRICE_SOURCES = ("seed", "scraper", "vendor")
+PRICE_SOURCES = ("seed", "scraper", "vendor", "live")
 
 
 class Category(TimestampMixin, Base):
@@ -109,7 +109,8 @@ class ProductPrice(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("product_id", "platform_id", name="uq_price_product_platform"),
         CheckConstraint(
-            "source IN ('seed', 'scraper', 'vendor')", name="ck_prices_source"
+            "source IN ('seed', 'scraper', 'vendor', 'live')",
+            name="ck_prices_source",
         ),
     )
 
@@ -123,6 +124,11 @@ class ProductPrice(TimestampMixin, Base):
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     mrp: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
     in_stock: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Per-listing facts from the source payload (a price is a fact about a
+    # product *on a platform*, so the listing's image and its verifiable
+    # source URL live on this row, not on the canonical product).
+    image_url: Mapped[str | None] = mapped_column(String(1000))
+    source_url: Mapped[str | None] = mapped_column(String(1000))
     source: Mapped[str] = mapped_column(String(20), default="seed", nullable=False)
     # When this price was fetched/loaded — the UI's "last updated".
     fetched_at: Mapped[datetime] = mapped_column(
