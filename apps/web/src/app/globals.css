@@ -167,6 +167,15 @@ body {
   }
 }
 
+/* Compact search bar on phones — the sticky header keeps three rows,
+   so every row has to earn its height below sm. */
+@media (max-width: 639.5px) {
+  .search-bar {
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
+}
+
 /* Horizontally scrolling rails (categories) hide their scrollbar. */
 .no-scrollbar {
   scrollbar-width: none;

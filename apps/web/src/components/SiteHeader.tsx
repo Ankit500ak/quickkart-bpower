@@ -27,7 +27,7 @@ export default function SiteHeader() {
   }
 
   const navCls = (href: string) =>
-    `rounded-full px-3.5 py-1.5 transition ${
+    `shrink-0 rounded-full px-3.5 py-1.5 whitespace-nowrap transition ${
       pathname === href || pathname.startsWith(href + "/")
         ? "bg-cart font-bold text-white shadow-sm"
         : "text-neutral-600 hover:bg-cart-soft hover:text-cart-deep dark:text-neutral-300 dark:hover:bg-neutral-800"
@@ -37,16 +37,16 @@ export default function SiteHeader() {
     <header className="sticky top-0 z-40">
       {/* ---- Brand band (Blinkit yellow) ---- */}
       <div className="bg-brand shadow-[0_1px_0_rgba(0,0,0,0.08)]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cart text-2xl font-black text-white italic shadow-md">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:gap-x-5 sm:gap-y-3 sm:px-6 sm:py-3">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-cart text-xl font-black text-white italic shadow-md sm:h-11 sm:w-11 sm:rounded-xl sm:text-2xl">
               Q
             </span>
             <span className="leading-none">
-              <span className="block text-[22px] font-black tracking-tight text-ink italic">
+              <span className="block text-lg font-black tracking-tight text-ink italic sm:text-[22px]">
                 QuickKart
               </span>
-              <span className="mt-1 block text-[11px] font-semibold text-black/55">
+              <span className="mt-1 hidden text-[11px] font-semibold text-black/55 sm:block">
                 Prices compared across Blinkit, Zepto &amp; QuickKart
               </span>
             </span>
@@ -127,8 +127,8 @@ export default function SiteHeader() {
 
       {/* ---- Nav strip ---- */}
       <div className="border-b border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-2 text-sm font-medium sm:px-6">
-          <nav className="flex items-center gap-1">
+        <div className="mx-auto flex max-w-7xl min-w-0 items-center gap-1 px-4 py-1.5 text-sm font-medium sm:px-6 sm:py-2">
+          <nav className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto">
             {NAV.map((n) => (
               <Link key={n.href} href={n.href} className={navCls(n.href)}>
                 {n.label}
