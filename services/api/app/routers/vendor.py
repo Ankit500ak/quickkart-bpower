@@ -37,6 +37,7 @@ from ..schemas.vendor import (
 from ..services.cancellation import cancel_sub_order
 from ..services.orders import sync_parent_status
 from ..services.pricing import own_platform, record_price_history
+from ..services.product_delete import delete_product_safely
 
 router = APIRouter(prefix="/vendor", tags=["vendor"])
 
@@ -329,7 +330,7 @@ def delete_product(
     vendor = _vendor_of(db, current_user)
     product = _own_product(db, vendor, product_id)  # ownership → 403
     _require_approved(vendor)
-    db.delete(product)
+    delete_product_safely(db, product)
     db.commit()
     return {"status": "deleted", "product_id": str(product_id)}
 

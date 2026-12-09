@@ -64,6 +64,7 @@ from ..schemas.delivery import (
 from ..services.cancellation import cancel_order as cancel_order_service
 from ..services.delivery import assign_delivery
 from ..services.pricing import own_platform, record_price_history
+from ..services.product_delete import delete_product_safely
 from .delivery import _load_delivery, delivery_out
 from .orders import _load_order, _order_out
 
@@ -619,7 +620,7 @@ def delete_product(
         "name": product.name,
         "vendor_store": product.vendor.store_name if product.vendor else None,
     }
-    db.delete(product)
+    delete_product_safely(db, product)
     log_admin_action(
         db, admin, action="product.delete", entity_type="product",
         entity_id=product_id, detail=detail,
