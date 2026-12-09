@@ -101,3 +101,47 @@ labelled **synthetic reconstructions** of the payload shapes in
 `scraper/fixtures/` (see that folder's README — no fixture is a genuine
 capture). A genuine capture, once available from an Indian connection,
 drops in next to them and runs through the same parsers unchanged.
+
+## Transport layers (how a fetch actually happens)
+
+Each collector tries its paths in order, cheapest first:
+
+1. **JSON API via `requests`** (`HttpFetcher` in
+   `scraper/collectors/base.py`) — Zepto's search API host, paginated
+   via `BaseCollector.fetch_paginated` (next-page cursor following,
+   cross-page de-duplication). Anonymous calls are session/signature-
+   bound and refused; the refusal is an `HttpFetchError`, not data.
+2. **Plain page GET via `requests`** (Blinkit) → PRELOADED_STATE
+   parsing, then the BeautifulSoup fallback.
+3. **Headless Chromium (Playwright)** for the fully rendered page →
+   the same parsers, plus the **BeautifulSoup fallback**
+   (`scraper/collectors/html_fallback.py`: schema.org microdata and
+   DOM-located JSON-LD) when the structured payloads are absent.
+
+All transports share one token-bucket rate limiter per collector
+(20 req/min), retry transient failures with exponential backoff, and
+fail fast on 403/202 (a bot wall does not change its mind when the
+identical request is repeated).
+
+## Scheduled refresh
+
+Refresh is a *trigger plus an audit trail*, not a hidden daemon:
+
+- **`POST /api/v1/scraper/run`** (admin-only) runs the pipeline now:
+  `{"mode": "demo"}` upserts the fixture payloads as `source='scraper'`;
+  `{"mode": "live", "query": "milk"}` attempts a genuine fetch and
+  writes `source='live'` rows — or `failed` job rows with the reason.
+- Every run writes a `price_fetch_jobs` row; the admin overview and
+  `GET /api/v1/admin/fetch-jobs` are the freshness feed.
+- Wire it to any scheduler. Cron example (every 30 minutes, matching
+  the design in `docs/SCRAPER_APPROACH.md`):
+
+```cron
+*/30 * * * * curl -s -X POST https://<host>/api/v1/scraper/run \
+  -H "Authorization: Bearer <admin-jwt>" \
+  -H "Content-Type: application/json" \
+  -d '{"mode": "live", "query": "milk"}'
+```
+
+  The CLI equivalent for a worker box is
+  `python -m scraper.pipeline --live milk` on the same schedule.

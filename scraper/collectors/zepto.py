@@ -23,10 +23,22 @@ from scraper/fixtures/ through `parse_payload` instead of `fetch`.
 import json
 import re
 
-from .base import BaseCollector, RawListing, find_product_listings, listing_from_dict
+from .base import (
+    BaseCollector,
+    RawListing,
+    find_product_listings,
+    listing_from_dict,
+)
+from .html_fallback import extract_listings_from_html
 
 SEARCH_URL = "https://www.zepto.com/search?query={query}"
 BASE_URL = "https://www.zepto.com"
+# Zepto's JSON search API host. Reachable, but its search paths are
+# session/signature-bound (tokens are minted by solving the WAF
+# challenge in a real session), so anonymous calls are refused — the
+# collector attempts it first (it is the cleanest contract where a
+# session legitimately exists) and falls back to the page payloads.
+API_SEARCH_URL = "https://api.zepto.co.in/api/v1/search"
 
 _LD_JSON_RE = re.compile(
     r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>',
@@ -169,12 +181,42 @@ class ZeptoCollector(BaseCollector):
         return listings
 
     def parse_page(self, html: str) -> list[RawListing]:
-        return self.parse_rsc_stream(html) or self.parse_json_ld(html)
+        """Structured payloads first (RSC stream, then JSON-LD), then
+        the BeautifulSoup HTML fallback (microdata / DOM JSON-LD) for
+        pages that carry products in markup instead of payloads."""
+        return (
+            self.parse_rsc_stream(html)
+            or self.parse_json_ld(html)
+            or extract_listings_from_html(html, self.platform_name, BASE_URL)
+        )
+
+    def fetch_search_api(self, query: str) -> list[RawListing]:
+        """The requests-based JSON API path, with pagination: follow
+        the payload's next-page cursor until it runs out. Raises
+        HttpFetchError when the API refuses the call (the expected
+        outcome for anonymous, session-less requests)."""
+
+        def page(cursor: str | None) -> dict:
+            params = {"query": query}
+            if cursor:
+                params["page_token"] = cursor
+            return self.fetcher.get_json(API_SEARCH_URL, params=params)
+
+        return self.fetch_paginated(page)
 
     def fetch(self, query: str) -> list[RawListing]:
         cached = self.cache.get(f"zepto:{query}")
         if cached is not None:
             return self.parse_payload(cached)
+        # Path 1: the JSON search API via requests (paginated).
+        try:
+            listings = self.fetch_search_api(query)
+            if listings:
+                self._cache_listings(query, listings)
+                return listings
+        except Exception:  # noqa: BLE001 — API refusal is expected; fall through
+            pass
+        # Path 2: the public search page in a real browser.
         try:
             from playwright.sync_api import sync_playwright
         except ImportError as exc:
@@ -196,6 +238,10 @@ class ZeptoCollector(BaseCollector):
                 "Zepto page carried no parseable product payload (AWS WAF "
                 "challenge shell); snapshot data remains in effect"
             )
+        self._cache_listings(query, listings)
+        return listings
+
+    def _cache_listings(self, query: str, listings: list[RawListing]) -> None:
         self.cache.put(
             f"zepto:{query}",
             {
@@ -213,4 +259,3 @@ class ZeptoCollector(BaseCollector):
                 ]
             },
         )
-        return listings

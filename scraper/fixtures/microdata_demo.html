@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Synthetic reconstruction for the BeautifulSoup fallback extractor
+     (scraper/collectors/html_fallback.py): schema.org microdata product
+     cards plus a JSON-LD block, in the shapes real catalog pages ship.
+     NOT a capture from any platform — see this folder's README. -->
+<html>
+<head>
+  <title>Microdata demo page</title>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "Product",
+   "name": "Tata Salt 1 kg",
+   "image": "https://example.com/img/tata-salt.jpg",
+   "offers": {"@type": "Offer", "price": 26,
+              "availability": "https://schema.org/InStock",
+              "url": "https://www.zepto.com/products/tata-salt-1kg"}}
+  </script>
+</head>
+<body>
+  <div itemscope itemtype="https://schema.org/Product">
+    <span itemprop="name">Amul Taaza Toned Milk 500 ml</span>
+    <meta itemprop="price" content="34">
+    <link itemprop="availability" href="https://schema.org/InStock">
+    <img itemprop="image" src="https://example.com/img/amul-milk.jpg" alt="">
+    <a itemprop="url" href="https://www.blinkit.com/prn/amul-taaza-toned-milk/prid/160">View</a>
+  </div>
+  <div itemscope itemtype="https://schema.org/Product">
+    <span itemprop="name">Tata Salt 1 kg</span>
+    <meta itemprop="price" content="26">
+    <link itemprop="availability" href="https://schema.org/OutOfStock">
+    <img itemprop="image" src="https://example.com/img/tata-salt.jpg" alt="">
+  </div>
+  <div itemscope itemtype="https://schema.org/Organization">
+    <span itemprop="name">Not A Product Ltd</span>
+  </div>
+</body>
+</html>

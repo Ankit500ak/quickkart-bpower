@@ -19,8 +19,10 @@ from scraper/fixtures/ through `parse_payload` instead of `fetch`.
 """
 
 import json
+from urllib.parse import quote
 
-from .base import BaseCollector, RawListing, find_product_listings
+from .base import BaseCollector, HttpFetchError, RawListing, find_product_listings
+from .html_fallback import extract_listings_from_html
 
 SEARCH_URL = "https://www.blinkit.com/s/?q={query}"
 BASE_URL = "https://www.blinkit.com"
@@ -95,10 +97,30 @@ class BlinkitCollector(BaseCollector):
             return []
         return find_product_listings(state, self.platform_name, BASE_URL)
 
+    def parse_html_fallback(self, html: str) -> list[RawListing]:
+        """BeautifulSoup fallback (microdata / DOM JSON-LD) for pages
+        whose PRELOADED_STATE is absent but whose markup still carries
+        structured product data."""
+        return extract_listings_from_html(html, self.platform_name, BASE_URL)
+
     def fetch(self, query: str) -> list[RawListing]:
         cached = self.cache.get(f"blinkit:{query}")
         if cached is not None:
             return self.parse_payload(cached)
+        # Path 1: plain HTTP via the requests fetcher. From this build
+        # environment this is exactly where the Cloudflare 403 lands;
+        # from an Indian connection the same GET can carry the state.
+        try:
+            html = self.fetcher.get_text(SEARCH_URL.format(query=quote(query)))
+            listings = self.parse_preloaded_state(html) or self.parse_html_fallback(
+                html
+            )
+            if listings:
+                self._cache_listings(query, listings)
+                return listings
+        except HttpFetchError:
+            pass  # bot wall on the plain-HTTP path; try the browser path
+        # Path 2: the public search page in a real browser.
         try:
             from playwright.sync_api import sync_playwright
         except ImportError as exc:
@@ -119,12 +141,16 @@ class BlinkitCollector(BaseCollector):
             page.wait_for_timeout(2500)
             html = page.content()
             browser.close()
-        listings = self.parse_preloaded_state(html)
+        listings = self.parse_preloaded_state(html) or self.parse_html_fallback(html)
         if not listings:
             raise RuntimeError(
                 "Blinkit page carried no PRELOADED_STATE product data "
                 "(geo-fence / bot wall); snapshot data remains in effect"
             )
+        self._cache_listings(query, listings)
+        return listings
+
+    def _cache_listings(self, query: str, listings: list[RawListing]) -> None:
         self.cache.put(
             f"blinkit:{query}",
             {
@@ -142,4 +168,3 @@ class BlinkitCollector(BaseCollector):
                 ]
             },
         )
-        return listings
