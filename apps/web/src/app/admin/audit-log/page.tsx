@@ -21,14 +21,14 @@ export default function AdminAuditLogPage() {
     "",
     "vendor.approved",
     "vendor.rejected",
-    "commission.settled",
-    "product.updated",
-    "product.deleted",
-    "category.created",
-    "category.updated",
-    "category.deleted",
-    "order.cancelled",
-    "delivery.assigned",
+    "commission.settle",
+    "product.update",
+    "product.delete",
+    "category.create",
+    "category.update",
+    "category.delete",
+    "order.cancel",
+    "delivery.assign",
   ];
 
   return (
