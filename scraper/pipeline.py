@@ -1,16 +1,22 @@
-"""Pipeline: collect -> match -> (upsert into product_prices).
+"""Pipeline: collect -> match -> upsert into product_prices.
 
-DEMO_MODE (default): reads captured payloads from fixtures/, runs the
-real matching code against a small in-memory catalog, and prints what
-*would* be upserted. This proves the parse/match path end-to-end without
-live access to Blinkit/Zepto.
+Modes:
+- DEMO_MODE (default): reads captured-shape payloads from fixtures/,
+  runs the real matching code against a small in-memory catalog, and
+  prints what *would* be upserted. Proves the parse/match path
+  end-to-end without live access to Blinkit/Zepto.
+- --demo-db: the same fixture listings, but matched against the real
+  database catalog and upserted with source='scraper', with a
+  price_fetch_jobs audit row per platform. (Fixture data is never
+  labelled 'live'.)
+- --live <query>: a genuine fetch attempt per platform. Successful
+  listings are upserted with source='live'; a blocked fetch records a
+  'failed' job row with the reason and the snapshot keeps serving.
 
-Live mode (--live): calls each collector's fetch_with_retry; failures are
-reported per platform (the API keeps serving the last good snapshot).
-
-Run:
-    python -m scraper.pipeline              # DEMO_MODE
-    python -m scraper.pipeline --live milk  # live attempt for one query
+Run (DATABASE_URL selects the target DB, same as the API):
+    python -m scraper.pipeline                 # DEMO_MODE report
+    python -m scraper.pipeline --demo-db       # fixture run into the DB
+    python -m scraper.pipeline --live milk     # live attempt + DB write
 """
 
 import json
@@ -35,6 +41,12 @@ DEMO_CATALOG = [
     "Fortune Sun Lite Sunflower Oil 1 L",
     "Maggi Masala Noodles 70 g",
 ]
+
+COLLECTORS = (BlinkitCollector, ZeptoCollector)
+FIXTURE_FILES = {
+    "Blinkit": "blinkit_sample.json",
+    "Zepto": "zepto_sample.json",
+}
 
 
 def load_fixture(collector_cls, filename: str) -> list[RawListing]:
@@ -63,8 +75,10 @@ def match_listings(listings: list[RawListing], catalog: list[str]) -> list[dict]
 
 def run_demo() -> None:
     all_listings: list[RawListing] = []
-    all_listings += load_fixture(BlinkitCollector, "blinkit_sample.json")
-    all_listings += load_fixture(ZeptoCollector, "zepto_sample.json")
+    for collector_cls in COLLECTORS:
+        all_listings += load_fixture(
+            collector_cls, FIXTURE_FILES[collector_cls.platform_name]
+        )
     results = match_listings(all_listings, DEMO_CATALOG)
     for r in results:
         print(
@@ -76,18 +90,60 @@ def run_demo() -> None:
           f"{len(results) - matched} review/new. No database writes in demo.")
 
 
+def _db_session():
+    from app.db.base import SessionLocal
+
+    return SessionLocal()
+
+
+def run_demo_db() -> None:
+    from scraper.store import record_run
+
+    db = _db_session()
+    try:
+        for collector_cls in COLLECTORS:
+            listings = load_fixture(
+                collector_cls, FIXTURE_FILES[collector_cls.platform_name]
+            )
+            job = record_run(
+                db, collector_cls.platform_name, listings, source="scraper"
+            )
+            print(
+                f"[{collector_cls.platform_name}] job {job.id}: "
+                f"{job.items_found} found, {job.items_matched} matched "
+                f"(source='scraper' — fixture data, not live)"
+            )
+    finally:
+        db.close()
+
+
 def run_live(query: str) -> None:
-    for collector in (BlinkitCollector(), ZeptoCollector()):
-        try:
-            listings = collector.fetch_with_retry(query)
-            print(f"[{collector.platform_name}] fetched {len(listings)} listings")
-        except RuntimeError as exc:
-            print(f"[{collector.platform_name}] FAILED: {exc}")
+    from scraper.store import record_failure, record_run
+
+    db = _db_session()
+    try:
+        for collector in (BlinkitCollector(), ZeptoCollector()):
+            try:
+                listings = collector.fetch_with_retry(query)
+            except RuntimeError as exc:
+                record_failure(db, collector.platform_name, str(exc))
+                print(f"[{collector.platform_name}] FAILED (job recorded): {exc}")
+                continue
+            job = record_run(db, collector.platform_name, listings, source="live")
+            print(
+                f"[{collector.platform_name}] job {job.id}: "
+                f"{job.items_found} found, {job.items_matched} matched "
+                f"(source='live')"
+            )
+    finally:
+        db.close()
 
 
 if __name__ == "__main__":
     if "--live" in sys.argv:
         idx = sys.argv.index("--live")
         run_live(sys.argv[idx + 1] if len(sys.argv) > idx + 1 else "milk")
+    elif "--demo-db" in sys.argv:
+        run_demo_db()
     else:
         run_demo()

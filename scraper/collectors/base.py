@@ -26,7 +26,107 @@ class RawListing:
     mrp: float | None = None
     in_stock: bool = True
     image_url: str | None = None
+    # A URL a human can open to verify this listing on the platform.
+    source_url: str | None = None
     raw: dict = field(default_factory=dict)
+
+
+_NAME_KEYS = ("name", "title", "product_name", "productName")
+_PRICE_KEYS = ("price", "selling_price", "sellingPrice", "discounted_price")
+_MRP_KEYS = ("mrp", "mrp_price", "mrpPrice", "original_price", "strike_price")
+_URL_KEYS = ("product_url", "url", "link", "pdp_url")
+
+
+def _as_money(value) -> float | None:
+    """Payloads carry money as numbers or as '₹1,299' style strings."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        cleaned = value.replace("₹", "").replace(",", "").strip()
+        try:
+            return float(cleaned)
+        except ValueError:
+            return None
+    return None
+
+
+def _first(d: dict, keys) -> object | None:
+    for key in keys:
+        if key in d and d[key] not in (None, ""):
+            return d[key]
+    return None
+
+
+def listing_from_dict(platform: str, d: dict, base_url: str = "") -> RawListing | None:
+    """Build a RawListing from one product-shaped dict found inside a
+    platform payload, tolerating the key aliases real payloads use.
+    Returns None when the dict does not carry a usable name + price."""
+    name = _first(d, _NAME_KEYS)
+    price = _as_money(_first(d, _PRICE_KEYS))
+    if not isinstance(name, str) or not name.strip() or price is None:
+        return None
+
+    image = _first(d, ("image_url", "imageUrl", "image"))
+    if isinstance(image, list):
+        image = image[0] if image else None
+    if isinstance(image, dict):
+        image = image.get("url") or image.get("src")
+    if not isinstance(image, str):
+        image = None
+
+    url = _first(d, _URL_KEYS)
+    if isinstance(url, str) and url.startswith("/") and base_url:
+        url = base_url.rstrip("/") + url
+    if not isinstance(url, str):
+        url = None
+
+    in_stock = True
+    if isinstance(d.get("in_stock"), bool):
+        in_stock = d["in_stock"]
+    elif d.get("is_sold_out") is True or d.get("sold_out") is True:
+        in_stock = False
+    elif isinstance(d.get("availability"), str):
+        in_stock = "instock" in d["availability"].lower().replace(" ", "")
+
+    return RawListing(
+        platform=platform,
+        name=name.strip(),
+        price=price,
+        mrp=_as_money(_first(d, _MRP_KEYS)),
+        in_stock=in_stock,
+        image_url=image,
+        source_url=url,
+        raw=d,
+    )
+
+
+def find_product_listings(node, platform: str, base_url: str = "") -> list[RawListing]:
+    """Recursively walk a parsed payload tree and collect every
+    product-shaped dict in it. Platform payloads nest product objects at
+    unpredictable depths (state trees, RSC rows), so the walker — not a
+    hardcoded path — is the robust contract. Duplicates (same name +
+    price seen twice in one payload) are returned once."""
+    found: list[RawListing] = []
+    seen: set[tuple[str, float]] = set()
+
+    def walk(value) -> None:
+        if isinstance(value, dict):
+            listing = listing_from_dict(platform, value, base_url)
+            if listing is not None:
+                key = (listing.name, listing.price)
+                if key not in seen:
+                    seen.add(key)
+                    found.append(listing)
+            for child in value.values():
+                walk(child)
+        elif isinstance(value, list):
+            for child in value:
+                walk(child)
+
+    walk(node)
+    return found
 
 
 class TokenBucket:
