@@ -140,12 +140,20 @@ export default function SiteHeader() {
               </Link>
             )}
             {user?.role === "vendor" && (
-              <Link
-                href="/vendor/products"
-                className={navCls("/vendor/products")}
-              >
-                Vendor panel
-              </Link>
+              <>
+                <Link
+                  href="/vendor/products"
+                  className={navCls("/vendor/products")}
+                >
+                  Vendor panel
+                </Link>
+                <Link
+                  href="/vendor/orders"
+                  className={navCls("/vendor/orders")}
+                >
+                  Vendor orders
+                </Link>
+              </>
             )}
             {user?.role === "admin" && (
               <Link href="/admin" className={navCls("/admin")}>

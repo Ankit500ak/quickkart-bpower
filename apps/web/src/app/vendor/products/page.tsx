@@ -194,7 +194,15 @@ export default function VendorProductsPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <h1 className="text-3xl font-bold tracking-tight">Vendor panel</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">Vendor panel</h1>
+        <Link
+          href="/vendor/orders"
+          className="text-sm font-bold text-cart underline"
+        >
+          View your orders →
+        </Link>
+      </div>
 
       {profile && (
         <div className="card mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">

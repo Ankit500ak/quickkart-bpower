@@ -1,4 +1,5 @@
-"""Vendor panel API (Task 2): profile + own product management.
+"""Vendor panel API (Task 2): profile + own product management + own
+customer orders (view + fulfilment status updates).
 
 Server-side enforcement (REVIEW probe 7 — this is the demo that matters):
 - Every mutation checks the product's vendor_id against the caller's own
@@ -6,6 +7,8 @@ Server-side enforcement (REVIEW probe 7 — this is the demo that matters):
   hidden button.
 - Only APPROVED vendors may create/edit/delete catalog products. A
   pending or rejected vendor gets a 403 with code 'vendor_not_approved'.
+- The same ownership rule applies to orders: a vendor can list, view and
+  update ONLY their own sub-orders. Another vendor's sub-order is a 403.
 """
 
 import uuid
@@ -15,16 +18,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.deps import require_role
-from ..core.errors import forbidden, not_found
+from ..core.errors import bad_request, forbidden, not_found
 from ..db.base import get_db
 from ..models.catalog import Category, Inventory, Product, ProductPrice
 from ..models.common import utcnow
+from ..models.orders import Order, OrderItem, VendorSubOrder
 from ..models.users import User, Vendor
+from ..schemas.commerce import OrderItemOut
 from ..schemas.vendor import (
     VendorProductIn,
     VendorProductOut,
     VendorProductUpdate,
     VendorProfileOut,
+    VendorSubOrderOut,
+    VendorSubOrderStatusIn,
 )
 from ..services.pricing import own_platform
 
@@ -266,3 +273,149 @@ def delete_product(
     db.delete(product)
     db.commit()
     return {"status": "deleted", "product_id": str(product_id)}
+
+
+# --- Vendor orders ------------------------------------------------------------
+# The fulfilment state machine for one vendor's slice of an order.
+# delivered / cancelled are terminal; skipping states (placed -> delivered)
+# is rejected so the demo's status trail stays meaningful.
+
+SUB_ORDER_TRANSITIONS: dict[str, set[str]] = {
+    "placed": {"confirmed", "cancelled"},
+    "confirmed": {"shipped", "cancelled"},
+    "shipped": {"delivered"},
+    "delivered": set(),
+    "cancelled": set(),
+}
+
+
+def _sub_order_out(sub: VendorSubOrder) -> VendorSubOrderOut:
+    order = sub.order
+    customer = order.user
+    return VendorSubOrderOut(
+        id=sub.id,
+        order_id=order.id,
+        customer_name=customer.name,
+        customer_email=customer.email,
+        placed_at=order.placed_at,
+        payment_status=order.payment_status,
+        status=sub.status,
+        subtotal=sub.subtotal,
+        commission_rate=sub.commission.rate_applied
+        if sub.commission
+        else sub.vendor.commission_rate,
+        commission_amount=sub.commission_amount,
+        vendor_payout=sub.vendor_payout,
+        items=[
+            OrderItemOut(
+                product_id=item.product_id,
+                name=item.product.name,
+                quantity_label=item.product.quantity_label,
+                qty=item.qty,
+                unit_price=item.unit_price,
+                line_total=item.line_total,
+            )
+            for item in sub.items
+        ],
+    )
+
+
+def _load_sub_order(db: Session, sub_order_id: uuid.UUID) -> VendorSubOrder | None:
+    return db.scalar(
+        select(VendorSubOrder)
+        .where(VendorSubOrder.id == sub_order_id)
+        .options(
+            selectinload(VendorSubOrder.items).selectinload(OrderItem.product),
+            selectinload(VendorSubOrder.order).selectinload(Order.user),
+            selectinload(VendorSubOrder.vendor),
+            selectinload(VendorSubOrder.commission),
+        )
+    )
+
+
+def _own_sub_order(
+    db: Session, vendor: Vendor, sub_order_id: uuid.UUID
+) -> VendorSubOrder:
+    """Same ownership contract as products: another vendor's sub-order
+    exists but is a 403; a missing one is a 404."""
+    sub = _load_sub_order(db, sub_order_id)
+    if sub is None:
+        raise not_found("Sub-order not found")
+    if sub.vendor_id != vendor.id:
+        raise forbidden(
+            "This order belongs to another vendor",
+            code="not_your_sub_order",
+        )
+    return sub
+
+
+def _sync_parent_status(db: Session, order: Order) -> None:
+    """Roll the sub-order states up into the parent order's status:
+    all delivered -> delivered, all cancelled -> cancelled, anything in
+    transit -> shipped, anything confirmed -> confirmed, else placed."""
+    subs = list(
+        db.scalars(select(VendorSubOrder).where(VendorSubOrder.order_id == order.id))
+    )
+    statuses = {s.status for s in subs}
+    if statuses == {"delivered"}:
+        order.status = "delivered"
+    elif statuses == {"cancelled"}:
+        order.status = "cancelled"
+    elif statuses & {"shipped", "delivered"}:
+        order.status = "shipped"
+    elif "confirmed" in statuses:
+        order.status = "confirmed"
+    else:
+        order.status = "placed"
+
+
+@router.get("/orders", response_model=list[VendorSubOrderOut])
+def list_orders(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("vendor")),
+):
+    vendor = _vendor_of(db, current_user)
+    subs = db.scalars(
+        select(VendorSubOrder)
+        .where(VendorSubOrder.vendor_id == vendor.id)
+        .options(
+            selectinload(VendorSubOrder.items).selectinload(OrderItem.product),
+            selectinload(VendorSubOrder.order).selectinload(Order.user),
+            selectinload(VendorSubOrder.vendor),
+            selectinload(VendorSubOrder.commission),
+        )
+        .order_by(VendorSubOrder.created_at.desc())
+    ).unique()
+    return [_sub_order_out(s) for s in subs]
+
+
+@router.get("/orders/{sub_order_id}", response_model=VendorSubOrderOut)
+def get_order(
+    sub_order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("vendor")),
+):
+    vendor = _vendor_of(db, current_user)
+    return _sub_order_out(_own_sub_order(db, vendor, sub_order_id))
+
+
+@router.patch("/orders/{sub_order_id}/status", response_model=VendorSubOrderOut)
+def update_order_status(
+    sub_order_id: uuid.UUID,
+    payload: VendorSubOrderStatusIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("vendor")),
+):
+    vendor = _vendor_of(db, current_user)
+    sub = _own_sub_order(db, vendor, sub_order_id)  # ownership → 403
+    allowed = SUB_ORDER_TRANSITIONS[sub.status]
+    if payload.status not in allowed:
+        raise bad_request(
+            f"Cannot move a '{sub.status}' sub-order to '{payload.status}'"
+            + (f"; allowed: {', '.join(sorted(allowed))}" if allowed else "; it is final"),
+            code="invalid_status_transition",
+        )
+    sub.status = payload.status
+    _sync_parent_status(db, sub.order)
+    db.commit()
+    return _sub_order_out(_own_sub_order(db, vendor, sub_order_id))

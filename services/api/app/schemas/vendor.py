@@ -1,9 +1,13 @@
 """Vendor panel schemas (Task 2 vendor flow)."""
 
 import uuid
+from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from .commerce import OrderItemOut
 
 
 class VendorProfileOut(BaseModel):
@@ -59,3 +63,29 @@ class VendorProductOut(BaseModel):
     stock_qty: int | None
     low_stock_threshold: int | None
     is_active: bool
+
+
+# --- Vendor order view ------------------------------------------------------
+# A vendor sees ONLY their own sub-orders (the brief: "view customer
+# orders" + "update order status"). Amounts are the frozen checkout
+# figures; commission/payout come from the sub-order itself.
+
+
+class VendorSubOrderOut(BaseModel):
+    id: uuid.UUID  # vendor_sub_orders.id
+    order_id: uuid.UUID  # parent order
+    customer_name: str
+    customer_email: str
+    placed_at: datetime
+    payment_status: str  # parent order's payment status
+    status: str  # this sub-order's fulfilment status
+    subtotal: Decimal
+    commission_rate: Decimal
+    commission_amount: Decimal
+    vendor_payout: Decimal
+    items: list[OrderItemOut]
+
+
+class VendorSubOrderStatusIn(BaseModel):
+    # "placed" is the initial state, never a target.
+    status: Literal["confirmed", "shipped", "delivered", "cancelled"]

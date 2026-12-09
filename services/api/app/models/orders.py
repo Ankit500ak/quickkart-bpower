@@ -93,6 +93,7 @@ class Order(TimestampMixin, Base):
     address_snapshot: Mapped[dict | None] = mapped_column(JSON)
     placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
+    user: Mapped["User"] = relationship()
     sub_orders: Mapped[list["VendorSubOrder"]] = relationship(
         back_populates="order", cascade="all, delete-orphan"
     )

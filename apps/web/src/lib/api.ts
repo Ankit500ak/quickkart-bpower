@@ -202,6 +202,21 @@ export interface VendorProduct {
   is_active: boolean;
 }
 
+export interface VendorSubOrder {
+  id: string;
+  order_id: string;
+  customer_name: string;
+  customer_email: string;
+  placed_at: string;
+  payment_status: string;
+  status: string;
+  subtotal: Money;
+  commission_rate: Money;
+  commission_amount: Money;
+  vendor_payout: Money;
+  items: OrderItem[];
+}
+
 /* -------------------------------- admin ---------------------------------- */
 
 export interface FetchJob {
@@ -385,6 +400,12 @@ export const api = {
       `/api/v1/vendor/products/${id}`,
       { method: "DELETE" }
     ),
+  vendorOrders: () => request<VendorSubOrder[]>("/api/v1/vendor/orders"),
+  vendorUpdateSubOrderStatus: (id: string, status: string) =>
+    request<VendorSubOrder>(`/api/v1/vendor/orders/${id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }),
 
   adminOverview: () => request<AdminOverview>("/api/v1/admin/overview"),
   adminVendors: (status?: string) =>
