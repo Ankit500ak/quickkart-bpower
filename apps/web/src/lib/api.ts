@@ -338,6 +338,8 @@ export interface CompareParams {
   platform?: string;
   category?: string;
   sort?: "name" | "price_asc" | "price_desc";
+  min_price?: string;
+  max_price?: string;
 }
 
 function qs(params: Record<string, string | undefined>): string {
@@ -382,6 +384,8 @@ export const api = {
         platform: params.platform,
         category: params.category,
         sort: params.sort,
+        min_price: params.min_price,
+        max_price: params.max_price,
       })}`
     ),
   compareProduct: (id: string) =>

@@ -10,12 +10,13 @@ comparison-only and stay visible.
 """
 
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from ..core.errors import not_found
+from ..core.errors import bad_request, not_found
 from ..db.base import get_db
 from ..models.catalog import Category, Product, ProductPrice
 from ..schemas.catalog import (
@@ -87,14 +88,49 @@ def _product_query():
     )
 
 
+def _apply_price_range(
+    results: list[CompareProductOut],
+    min_price: Decimal | None,
+    max_price: Decimal | None,
+) -> list[CompareProductOut]:
+    """Price-range filter (brief: 'filter and sort by price'). The range
+    applies to the product's lowest IN-STOCK price among the rows being
+    shown (i.e. after the platform filter) — the same figure the UI
+    headlines as 'Best'. Products with no in-stock price drop out
+    whenever a bound is set."""
+    if min_price is None and max_price is None:
+        return results
+    kept = []
+    for r in results:
+        if r.lowest_price is None:
+            continue
+        if min_price is not None and r.lowest_price < min_price:
+            continue
+        if max_price is not None and r.lowest_price > max_price:
+            continue
+        kept.append(r)
+    return kept
+
+
+def _check_range(min_price: Decimal | None, max_price: Decimal | None) -> None:
+    if min_price is not None and max_price is not None and min_price > max_price:
+        raise bad_request(
+            "min_price cannot be greater than max_price",
+            code="invalid_price_range",
+        )
+
+
 @router.get("/search", response_model=CompareSearchResponse)
 def compare_search(
     q: str = Query(default="", description="Product name / brand search"),
     platform: str | None = Query(default=None),
     category: str | None = Query(default=None, description="Category slug"),
     sort: str = Query(default="name", pattern="^(name|price_asc|price_desc)$"),
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
     db: Session = Depends(get_db),
 ):
+    _check_range(min_price, max_price)
     stmt = _product_query().where(Product.is_active.is_(True))
     if q:
         like = f"%{q}%"
@@ -108,6 +144,7 @@ def compare_search(
     results = [build_compare_out(p, platform_filter=platform) for p in products]
     if platform:
         results = [r for r in results if r.prices]
+    results = _apply_price_range(results, min_price, max_price)
     if sort == "price_asc":
         results.sort(key=lambda r: (r.lowest_price is None, r.lowest_price))
     elif sort == "price_desc":
@@ -130,9 +167,12 @@ def compare_product(product_id: uuid.UUID, db: Session = Depends(get_db)):
 @router.get("/lowest", response_model=CompareSearchResponse)
 def lowest_board(
     category: str | None = Query(default=None, description="Category slug"),
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
     db: Session = Depends(get_db),
 ):
     """Best-price board: every product with its lowest price, cheapest first."""
+    _check_range(min_price, max_price)
     stmt = _product_query().where(Product.is_active.is_(True))
     if category:
         stmt = stmt.join(Category, Product.category_id == Category.id).where(
@@ -141,5 +181,6 @@ def lowest_board(
     products = [p for p in db.scalars(stmt).unique() if is_public(p)]
     results = [build_compare_out(p) for p in products]
     results = [r for r in results if r.lowest_price is not None]
+    results = _apply_price_range(results, min_price, max_price)
     results.sort(key=lambda r: r.lowest_price)
     return CompareSearchResponse(query="", count=len(results), results=results)

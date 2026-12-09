@@ -39,6 +39,8 @@ function CompareInner() {
     setCatState({ param: paramCategory, value: slug });
   const [platform, setPlatform] = useState("");
   const [sort, setSort] = useState<NonNullable<CompareParams["sort"]>>("name");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
   const [results, setResults] = useState<CompareProduct[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,6 +52,8 @@ function CompareInner() {
         platform: platform || undefined,
         category: category || undefined,
         sort,
+        min_price: minPrice || undefined,
+        max_price: maxPrice || undefined,
       })
       .then((r) => {
         if (!cancelled) {
@@ -66,7 +70,7 @@ function CompareInner() {
     return () => {
       cancelled = true;
     };
-  }, [q, platform, category, sort]);
+  }, [q, platform, category, sort, minPrice, maxPrice]);
 
   const platformPill = (p: string) =>
     `rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${
@@ -137,6 +141,34 @@ function CompareInner() {
             <option value="price_asc">Lowest price first</option>
             <option value="price_desc">Highest price first</option>
           </select>
+          <div
+            className="flex items-center gap-1.5"
+            role="group"
+            aria-label="Filter by price range"
+          >
+            <span className="text-[13px] font-semibold text-neutral-500">
+              ₹
+            </span>
+            <input
+              type="number"
+              min="0"
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              placeholder="Min"
+              className="input w-24 rounded-full bg-white py-2"
+              aria-label="Minimum best price"
+            />
+            <span className="text-neutral-400">–</span>
+            <input
+              type="number"
+              min="0"
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              placeholder="Max"
+              className="input w-24 rounded-full bg-white py-2"
+              aria-label="Maximum best price"
+            />
+          </div>
         </div>
       </div>
 
@@ -167,6 +199,8 @@ function CompareInner() {
               setQ("");
               setPlatform("");
               setCategory("");
+              setMinPrice("");
+              setMaxPrice("");
             }}
             className="btn-outline mt-4"
           >

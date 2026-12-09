@@ -40,3 +40,59 @@ def test_eta_present_on_detail_and_lowest_board(client):
     for result in board.json()["results"]:
         for row in result["prices"]:
             assert row["delivery_eta_minutes"] in (8, 10, 15)
+
+
+def _lowest(body, name_part):
+    return Decimal(str(_product(body, name_part)["lowest_price"]))
+
+
+def test_price_range_max_bound(client):
+    body = _search(client, max_price=30)
+    names = {r["name"] for r in body["results"]}
+    assert "Tata Salt" in names  # best 26
+    assert "Maggi Masala Noodles" in names  # best 14
+    assert "Amul Taaza Toned Milk" not in names  # best 32 > 30
+    assert all(
+        Decimal(str(r["lowest_price"])) <= 30 for r in body["results"]
+    )
+
+
+def test_price_range_min_bound(client):
+    body = _search(client, min_price=100)
+    names = {r["name"] for r in body["results"]}
+    assert "Aashirvaad Shudh Chakki Atta" in names  # best 259
+    assert "Fortune Sun Lite Sunflower Oil" in names  # best 142
+    assert "Tata Salt" not in names  # best 26 < 100
+    assert all(
+        Decimal(str(r["lowest_price"])) >= 100 for r in body["results"]
+    )
+
+
+def test_price_range_both_bounds(client):
+    body = _search(client, min_price=25, max_price=35)
+    assert _lowest(body, "Tata Salt") == Decimal("26")
+    assert _lowest(body, "Amul Taaza") == Decimal("32")
+    names = {r["name"] for r in body["results"]}
+    assert "Maggi Masala Noodles" not in names  # 14 < 25
+    assert "Madhur Sugar" not in names  # 44 > 35
+
+
+def test_price_range_applies_after_platform_filter(client):
+    # Onion's Zepto price (29) is within range, but filtered to Blinkit
+    # its best is 32 — the range judges the rows actually shown.
+    body = _search(client, platform="Blinkit", max_price=30)
+    names = {r["name"] for r in body["results"]}
+    assert "Onion" not in names
+    assert "Tata Salt" in names  # Blinkit 28
+
+
+def test_price_range_inverted_is_400(client):
+    resp = client.get(
+        "/api/v1/compare/search", params={"min_price": 100, "max_price": 10}
+    )
+    assert resp.status_code == 400
+    assert resp.json()["detail"]["code"] == "invalid_price_range"
+    resp = client.get(
+        "/api/v1/compare/search", params={"min_price": -5}
+    )
+    assert resp.status_code == 422
