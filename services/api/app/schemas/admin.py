@@ -53,6 +53,7 @@ class AdminOverviewOut(BaseModel):
     orders: int
     order_revenue: Decimal
     unsettled_payout: Decimal  # payouts owed to vendors, not yet settled
+    low_stock_products: int = 0  # at/below their low-stock threshold
     recent_fetch_jobs: list[FetchJobOut]
 
 

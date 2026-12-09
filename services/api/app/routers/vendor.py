@@ -176,6 +176,24 @@ def list_products(
     return [_product_out(db, p) for p in _load_own_products(db, vendor)]
 
 
+@router.get("/low-stock", response_model=list[VendorProductOut])
+def low_stock(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("vendor")),
+):
+    """Low-stock alerts: own products at or below their per-product
+    low_stock_threshold — the restock worklist. (The threshold field
+    existed since Day 2; this is the first surface that reads it.)"""
+    vendor = _vendor_of(db, current_user)
+    products = [
+        p
+        for p in _load_own_products(db, vendor)
+        if p.inventory is not None
+        and p.inventory.stock_qty <= p.inventory.low_stock_threshold
+    ]
+    return [_product_out(db, p) for p in products]
+
+
 @router.post(
     "/products", response_model=VendorProductOut, status_code=status.HTTP_201_CREATED
 )

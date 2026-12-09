@@ -151,6 +151,14 @@ def overview(
             )
         )
         or ZERO,
+        low_stock_products=count(
+            select(func.count(Product.id))
+            .join(Inventory, Inventory.product_id == Product.id)
+            .where(
+                Product.is_active.is_(True),
+                Inventory.stock_qty <= Inventory.low_stock_threshold,
+            )
+        ),
         recent_fetch_jobs=[_job_out(j) for j in jobs],
     )
 
