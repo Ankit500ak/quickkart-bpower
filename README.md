@@ -98,6 +98,45 @@ One shared password for all demo accounts: **`demo1234`**
 | Vendor (approved) | `vendor@demo.in` | "Fresh Farms Daily", 10% commission |
 | Vendor (approved) | `vendor2@demo.in` | "Daily Needs Store", 12% commission |
 | Vendor (pending) | `vendor3@demo.in` | "Green Basket" — waiting in the admin approval queue |
+| Delivery partner | `rider@demo.in` | "Ravi Rider" — accepts/advances deliveries |
+| Delivery partner | `rider2@demo.in` | "Sana Rider" |
+
+## Real-world operations layer (added 10 Dec 2026)
+
+Beyond the comparison + marketplace core, the platform now runs the
+full order lifecycle a real quick-commerce service needs:
+
+- **Delivery partners** — a `delivery` role with a partner dashboard:
+  deliveries are auto-created per vendor sub-order at checkout,
+  partners accept from a pool (or an admin assigns), and the
+  pickup → out-for-delivery → delivered chain drives the sub-order
+  status and the customer's live tracking view. COD orders record
+  cash collection at the door and admin remittance afterwards.
+- **Cancellations with full money reversal** — customers (and admins)
+  can cancel a whole order or one vendor's part until it ships; stock
+  is restored, the commission is reversed (clawed back if already
+  settled), and the paid amount is refunded through the payments
+  layer — partial refunds for multi-vendor orders, the delivery fee
+  only when the whole order cancels, COD refunds recorded as pending
+  manual payouts. Every figure still reconciles to the paisa.
+- **Delivery fee** — flat ₹25, free at ₹149+ (env-configurable),
+  shown in cart/checkout/order; commission is always computed on item
+  totals, never on the fee.
+- **Per-order ETA** — computed at placement (prep time + a
+  pincode/city distance model from the vendor's store address),
+  stored on the order and each delivery, shown in tracking.
+- **Vendor store profile** — pickup address plus optional,
+  format-validated GSTIN / FSSAI identifiers.
+- **Admin audit log** — vendor approvals, commission settlements,
+  catalog edits, cancellations and delivery assignments, viewable at
+  `/admin/audit-log`.
+- **Customer comforts** — saved address book (labels + default, picked
+  at checkout), order-again reorder at today's prices, server-side
+  favourites, order-page auto-refresh (15s polling), vendor new-order
+  panel, low-stock alerts, append-only price-change history, and
+  Hinglish-aware search (synonyms like doodh→milk plus a guarded
+  fuzzy fallback). Legal pages: `/privacy`, `/terms`,
+  `/refund-policy`.
 
 ## What's real, what's simulated (data honesty note)
 
