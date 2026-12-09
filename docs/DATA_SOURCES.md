@@ -82,7 +82,7 @@ For each platform the run:
    run is recorded as failed — no row is written.
 3. Matches each listing to the canonical catalog with
    `scraper/matching.py`: identical pack-size fingerprint **and**
-   token similarity ≥ 0.90 auto-matches; 0.60–0.90 is flagged for
+   token similarity ≥ 0.90 auto-matches; 0.75–0.90 is flagged for
    review and never force-written; below that is a new product.
 4. Upserts `product_prices` with the platform's own `price`, `mrp`,
    `image_url` and the product-page `source_url`, stamped

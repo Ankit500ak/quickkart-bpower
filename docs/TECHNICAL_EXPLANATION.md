@@ -115,9 +115,25 @@ and caching in `BaseCollector`. Two real payload shapes are parsed:
 Names are normalised, the pack size is extracted as a fingerprint
 (`500 ml`, `1 kg` → canonical value+unit), and a listing auto-matches
 only when the fingerprint is **identical** and token similarity is
-≥ 0.90. A 1 L milk listing can therefore never overwrite the 500 ml
-product's price. 0.60–0.90 goes to a review bucket and is counted in
-the job row but never written; below that, it's a new product.
+≥ 0.90 (`AUTO_MATCH`). A 1 L milk listing can therefore never
+overwrite the 500 ml product's price. 0.75–0.90 (`REVIEW_MATCH`)
+goes to a review bucket and is counted in the job row but never
+written; below that, it's a new product.
+
+**The Zepto milk case — a deliberate review, not a miss.** The
+brief's own sample table lists Zepto's product as *"Amul Taaza
+Milk — 500 ml"*, while the canonical catalog product is *"Amul Taaza
+**Toned** Milk 500 ml"*. The pack-size fingerprints are identical
+(500 ml), but the token sets differ by exactly one word — *Toned* —
+so the similarity is 3/4 = **0.75**: below `AUTO_MATCH` (0.90), right
+at the `REVIEW_MATCH` floor. The listing therefore lands in the
+review bucket instead of being auto-written. That is the design
+working as intended, not a matching failure: variant words (*Toned*
+vs *Full Cream*) are real product discriminators, and the cost
+asymmetry is one-directional — a wrong auto-match silently
+overwrites a correct price everywhere, while a review item costs a
+human one glance. Precision over recall, on purpose; the demo-mode
+pipeline run shows this exact case in its output.
 
 **Why the snapshot fallback exists:** both platforms actively block
 automated access — from this build environment (US egress) Blinkit
@@ -159,7 +175,7 @@ applied — filtering to Zepto must not leave a "lowest" flag (or a
 
 1. Scheduled collector runs (the pipeline is already CLI-shaped for
    cron) from an India-region worker, plus the review-queue UI for
-   0.60–0.90 matches.
+   0.75–0.90 matches.
 2. Price-history table + "price dropped" signals on the compare page.
 3. A real payment gateway behind the existing `payments` boundary and
    payout settlement via the vendor's `bank_ref`.
