@@ -61,7 +61,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  role: "customer" | "vendor" | "admin";
+  role: "customer" | "vendor" | "admin" | "delivery";
   phone: string | null;
 }
 
@@ -160,6 +160,40 @@ export interface CartItem {
 export interface Cart {
   items: CartItem[];
   total: Money;
+  delivery_fee: Money;
+  payable_total: Money;
+}
+
+export interface AddressBookEntry {
+  id: string;
+  label: string;
+  name: string;
+  phone: string;
+  line1: string;
+  city: string;
+  pincode: string;
+  is_default: boolean;
+}
+
+export interface DeliveryTracking {
+  status: string;
+  partner_name: string | null;
+  eta_minutes: number;
+  estimated_delivery_at: string;
+}
+
+export interface Refund {
+  id: string;
+  order_id: string;
+  payment_id: string | null;
+  sub_order_id: string | null;
+  amount: Money;
+  status: string; // succeeded | processing | failed | pending_manual
+  provider: string;
+  provider_refund_id: string | null;
+  reason: string | null;
+  breakdown: Record<string, string> | null;
+  created_at: string;
 }
 
 export interface OrderItem {
@@ -184,6 +218,7 @@ export interface SubOrder {
   vendor_payout?: Money;
   status: string;
   items: OrderItem[];
+  delivery?: DeliveryTracking | null;
 }
 
 export interface Payment {
@@ -212,10 +247,79 @@ export interface Order {
   status: string;
   payment_status: string;
   total_amount: Money;
+  delivery_fee: Money;
+  refunded_amount: Money;
   address_snapshot: Record<string, string> | null;
   placed_at: string;
+  estimated_delivery_at: string | null;
   sub_orders: SubOrder[];
   payments: Payment[];
+  refunds: Refund[];
+}
+
+export interface ReorderResult {
+  cart: Cart;
+  added: { product_id: string; name: string; qty: number }[];
+  skipped: { name: string; reason: string }[];
+}
+
+export interface Delivery {
+  id: string;
+  sub_order_id: string;
+  order_id: string;
+  vendor_store: string;
+  partner_id: string | null;
+  partner_name: string | null;
+  status: string;
+  eta_minutes: number;
+  estimated_delivery_at: string;
+  assigned_at: string | null;
+  picked_up_at: string | null;
+  out_for_delivery_at: string | null;
+  delivered_at: string | null;
+  cod_amount: Money;
+  cod_collected: boolean;
+  cod_remitted_at: string | null;
+  customer_name: string;
+  customer_city: string | null;
+  address_snapshot: Record<string, string> | null;
+  items: { name: string; quantity_label: string; qty: number }[];
+}
+
+export interface DeliveryPartner {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  active_deliveries: number;
+  cod_pending: Money;
+}
+
+export interface CodSummaryRow {
+  partner_id: string;
+  partner_name: string;
+  deliveries: number;
+  cod_pending: Money;
+}
+
+export interface PriceHistoryRow {
+  platform: string;
+  price: Money;
+  mrp: Money | null;
+  in_stock: boolean;
+  source: string;
+  changed_at: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  admin_name: string;
+  admin_email: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  detail: Record<string, unknown> | null;
+  created_at: string;
 }
 
 export interface VendorProfile {
@@ -227,6 +331,11 @@ export interface VendorProfile {
   bank_ref: string | null;
   owner_name: string;
   owner_email: string;
+  address_line: string | null;
+  city: string | null;
+  pincode: string | null;
+  gstin: string | null;
+  fssai_licence: string | null;
 }
 
 export interface VendorProduct {
@@ -281,6 +390,7 @@ export interface AdminOverview {
   orders: number;
   order_revenue: Money;
   unsettled_payout: Money;
+  low_stock_products: number;
   recent_fetch_jobs: FetchJob[];
 }
 
@@ -470,18 +580,87 @@ export const api = {
     request<Cart>(`/api/v1/cart/items/${itemId}`, { method: "DELETE" }),
 
   checkout: (payload: {
-    address: {
+    address?: {
       name: string;
       phone: string;
       line1: string;
       city: string;
       pincode: string;
     };
+    address_id?: string;
     payment_method: "card" | "upi" | "cod" | "test";
   }) =>
     request<Order>("/api/v1/orders", {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+  cancelOrder: (orderId: string, reason?: string) =>
+    request<Order>(`/api/v1/orders/${orderId}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason: reason ?? undefined }),
+    }),
+  cancelSubOrder: (orderId: string, subOrderId: string, reason?: string) =>
+    request<Order>(`/api/v1/orders/${orderId}/sub-orders/${subOrderId}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason: reason ?? undefined }),
+    }),
+  reorder: (orderId: string) =>
+    request<ReorderResult>(`/api/v1/orders/${orderId}/reorder`, {
+      method: "POST",
+    }),
+
+  addresses: () => request<AddressBookEntry[]>("/api/v1/auth/me/addresses"),
+  createAddress: (payload: {
+    label: string;
+    name: string;
+    phone: string;
+    line1: string;
+    city: string;
+    pincode: string;
+    is_default?: boolean;
+  }) =>
+    request<AddressBookEntry>("/api/v1/auth/me/addresses", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  updateAddress: (id: string, payload: Record<string, unknown>) =>
+    request<AddressBookEntry>(`/api/v1/auth/me/addresses/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteAddress: (id: string) =>
+    request<{ status: string; address_id: string }>(
+      `/api/v1/auth/me/addresses/${id}`,
+      { method: "DELETE" }
+    ),
+
+  favourites: () => request<Product[]>("/api/v1/favourites"),
+  addFavourite: (productId: string) =>
+    request<Product>(`/api/v1/favourites/${productId}`, { method: "POST" }),
+  removeFavourite: (productId: string) =>
+    request<{ status: string; product_id: string }>(
+      `/api/v1/favourites/${productId}`,
+      { method: "DELETE" }
+    ),
+  priceHistory: (productId: string, platform?: string) =>
+    request<PriceHistoryRow[]>(
+      `/api/v1/products/${productId}/price-history${qs({ platform })}`
+    ),
+
+  deliveryAvailable: () => request<Delivery[]>("/api/v1/delivery/available"),
+  deliveryMine: () => request<Delivery[]>("/api/v1/delivery/mine"),
+  deliveryAccept: (id: string) =>
+    request<Delivery>(`/api/v1/delivery/${id}/accept`, { method: "POST" }),
+  deliveryPickup: (id: string) =>
+    request<Delivery>(`/api/v1/delivery/${id}/pickup`, { method: "POST" }),
+  deliveryOutForDelivery: (id: string) =>
+    request<Delivery>(`/api/v1/delivery/${id}/out-for-delivery`, {
+      method: "POST",
+    }),
+  deliveryDelivered: (id: string, codCollected: boolean) =>
+    request<Delivery>(`/api/v1/delivery/${id}/delivered`, {
+      method: "POST",
+      body: JSON.stringify({ cod_collected: codCollected }),
     }),
   payOrder: (
     orderId: string,
@@ -497,6 +676,12 @@ export const api = {
   order: (id: string) => request<Order>(`/api/v1/orders/${id}`),
 
   vendorProfile: () => request<VendorProfile>("/api/v1/vendor/profile"),
+  vendorUpdateProfile: (payload: Record<string, unknown>) =>
+    request<VendorProfile>("/api/v1/vendor/profile", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  vendorLowStock: () => request<VendorProduct[]>("/api/v1/vendor/low-stock"),
   vendorProducts: () => request<VendorProduct[]>("/api/v1/vendor/products"),
   vendorCreateProduct: (payload: Record<string, unknown>) =>
     request<VendorProduct>("/api/v1/vendor/products", {
@@ -579,5 +764,34 @@ export const api = {
     request<{ status: string; category_id: string }>(
       `/api/v1/admin/categories/${id}`,
       { method: "DELETE" }
+    ),
+  adminCancelOrder: (id: string, reason?: string) =>
+    request<AdminOrderDetail>(`/api/v1/admin/orders/${id}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason: reason ?? undefined }),
+    }),
+  adminDeliveries: (status?: string, partnerId?: string) =>
+    request<Delivery[]>(
+      `/api/v1/admin/deliveries${qs({ status, partner_id: partnerId })}`
+    ),
+  adminDeliveryPartners: () =>
+    request<DeliveryPartner[]>("/api/v1/admin/delivery-partners"),
+  adminAssignDelivery: (deliveryId: string, partnerUserId: string) =>
+    request<Delivery>(`/api/v1/admin/deliveries/${deliveryId}/assign`, {
+      method: "POST",
+      body: JSON.stringify({ partner_user_id: partnerUserId }),
+    }),
+  adminCodSummary: () =>
+    request<CodSummaryRow[]>("/api/v1/admin/deliveries/cod-summary"),
+  adminCodRemit: (deliveryId: string) =>
+    request<Delivery>(`/api/v1/admin/deliveries/${deliveryId}/cod-remit`, {
+      method: "POST",
+    }),
+  adminAuditLog: (params?: { action?: string; entity_type?: string }) =>
+    request<AuditLogEntry[]>(
+      `/api/v1/admin/audit-log${qs({
+        action: params?.action,
+        entity_type: params?.entity_type,
+      })}`
     ),
 };
