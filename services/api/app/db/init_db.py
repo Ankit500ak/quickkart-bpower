@@ -295,6 +295,21 @@ def _upgrade_users_role_sqlite(conn) -> None:
     conn.execute(text("PRAGMA foreign_keys=OFF"))
     conn.execute(text("PRAGMA legacy_alter_table=ON"))
     try:
+        # SQLite index names are global: the renamed table would keep
+        # ix_users_email and the fresh table's CREATE INDEX would
+        # collide with it. Drop the explicit indexes first — the new
+        # table recreates them.
+        index_names = [
+            r[0]
+            for r in conn.execute(
+                text(
+                    "SELECT name FROM sqlite_master WHERE type='index' "
+                    "AND tbl_name='users' AND sql IS NOT NULL"
+                )
+            )
+        ]
+        for name in index_names:
+            conn.execute(text(f'DROP INDEX IF EXISTS "{name}"'))
         conn.execute(text("ALTER TABLE users RENAME TO users_pre_delivery_role"))
         User.__table__.create(conn)
         old_cols = {
