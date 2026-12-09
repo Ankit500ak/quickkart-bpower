@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.deps import require_role
+from ..core.errors import ApiError
 from ..db.base import get_db
 from ..models.jobs import PriceFetchJob
 from ..models.users import User
@@ -68,14 +69,27 @@ def run_scraper(
     db: Session = Depends(get_db),
     _: User = Depends(require_role("admin")),
 ):
-    _ensure_scraper_importable()
-    from scraper.collectors.blinkit import BlinkitCollector
-    from scraper.collectors.zepto import ZeptoCollector
-    from scraper.pipeline import FIXTURE_FILES, load_fixture
-    from scraper.store import record_failure, record_run
+    try:
+        _ensure_scraper_importable()
+        from scraper.collectors.blinkit import BlinkitCollector
+        from scraper.collectors.zepto import ZeptoCollector
+        from scraper.pipeline import FIXTURE_FILES, load_fixture
+        from scraper.store import record_failure, record_run
+    except Exception as exc:
+        # The scraper package is not importable in every deployment
+        # shape (e.g. an API image built without the repo-root package)
+        # — that must surface as a clean JSON error, not a bare 500
+        # (red-team Batch 1 side observation).
+        raise ApiError(
+            502,
+            "scraper_unavailable",
+            "The price-fetch pipeline is unavailable in this deployment.",
+        ) from exc
 
+    collector_classes = (BlinkitCollector, ZeptoCollector)
     jobs: list[PriceFetchJob] = []
-    for collector_cls in (BlinkitCollector, ZeptoCollector):
+    live_failures = 0
+    for collector_cls in collector_classes:
         platform_name = collector_cls.platform_name
         if payload.mode == "demo":
             listings = load_fixture(
@@ -83,14 +97,30 @@ def run_scraper(
             )
             job = record_run(db, platform_name, listings, source="scraper")
         else:
-            collector = collector_cls()
             try:
+                collector = collector_cls()
                 listings = collector.fetch_with_retry(payload.query)
-            except RuntimeError as exc:
-                record_failure(db, platform_name, str(exc))
+            except Exception as exc:  # noqa: BLE001 — any fetch failure
+                # A blocked/unreachable platform is an expected outcome
+                # of a live run from a datacenter network, not a server
+                # fault: record the failed job for the freshness panel
+                # and report gracefully below instead of a bare 500.
+                live_failures += 1
+                try:
+                    record_failure(db, platform_name, str(exc))
+                except Exception:  # noqa: BLE001 — never mask the 502
+                    db.rollback()
                 job = _latest_job(db, platform_name)
             else:
                 job = record_run(db, platform_name, listings, source="live")
         if job is not None:
             jobs.append(job)
+    if payload.mode == "live" and live_failures == len(collector_classes):
+        raise ApiError(
+            502,
+            "live_fetch_unavailable",
+            "Live price fetch is unavailable from this network right "
+            "now — the platforms could not be reached. The failed "
+            "attempts were recorded; demo-mode refresh still works.",
+        )
     return [_job_out(j) for j in jobs]
