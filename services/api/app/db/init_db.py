@@ -15,13 +15,27 @@ small additive upgrader below. It only ever ADDS nullable columns and
 widens constraints; existing rows are preserved on both Postgres and
 SQLite (SQLite gets a copy-preserving table rebuild, its only way to
 change a CHECK constraint).
+
+Legacy payment-method values in existing rows are normalised
+(``mock_card`` → ``card``, ``mock_upi`` → ``upi``, null/empty →
+``cod``) — the pre-Hyperswitch build wrote ``mock_*`` rows into
+production, and adding the new CHECK on top of them made the deploy
+crash at boot. The legacy CHECK itself rejects the new spellings, so
+Postgres drops it before the UPDATEs and SQLite normalises inside
+its rebuild copy. The upgrader must never take the app down:
+unexpected values are left in place with a warning and the affected
+constraint upgrade is skipped, not raised.
 """
+
+import logging
 
 from sqlalchemy import inspect, text
 
 from .. import models  # noqa: F401  (registers all models)
 from ..models.orders import Payment
 from .base import Base, engine
+
+logger = logging.getLogger(__name__)
 
 # Additive payments columns (name → DDL type). All nullable.
 _PAYMENT_COLUMNS = {
@@ -34,6 +48,9 @@ _PAYMENT_COLUMNS = {
 }
 _METHOD_CHECK = "method IN ('card', 'upi', 'cod', 'test')"
 _STATUS_CHECK = "status IN ('initiated', 'processing', 'success', 'failed')"
+_ALLOWED_METHODS = ("card", "upi", "cod", "test")
+# Pre-Hyperswitch method spellings still present in production rows.
+_LEGACY_METHOD_MAP = {"mock_card": "card", "mock_upi": "upi"}
 
 
 def _add_missing_payment_columns(conn) -> None:
@@ -43,15 +60,87 @@ def _add_missing_payment_columns(conn) -> None:
             conn.execute(text(f"ALTER TABLE payments ADD COLUMN {name} {ddl}"))
 
 
-def _upgrade_postgres_checks(conn) -> None:
-    # Named CHECKs from the old model would reject the new method and
-    # status values; replace them with the widened sets (idempotent).
-    for name, check in (
-        ("ck_payments_method", _METHOD_CHECK),
-        ("ck_payments_status", _STATUS_CHECK),
+def _normalize_legacy_payment_methods(conn) -> None:
+    """Rewrite pre-Hyperswitch method values in existing rows so the
+    widened CHECK can be added on top of them. Unknown values are NOT
+    guessed at: they are left untouched and reported, and the caller
+    then skips the constraint step instead of crashing the boot."""
+    for legacy, current in _LEGACY_METHOD_MAP.items():
+        conn.execute(
+            text("UPDATE payments SET method = :current WHERE method = :legacy"),
+            {"current": current, "legacy": legacy},
+        )
+    conn.execute(
+        text("UPDATE payments SET method = 'cod' WHERE method IS NULL OR method = ''")
+    )
+    allowed = ", ".join(f"'{m}'" for m in _ALLOWED_METHODS)
+    unexpected = [
+        r[0]
+        for r in conn.execute(
+            text(
+                f"SELECT DISTINCT method FROM payments "
+                f"WHERE method NOT IN ({allowed})"
+            )
+        )
+    ]
+    if unexpected:
+        logger.warning(
+            "payments upgrade: leaving unexpected legacy method values "
+            "untouched: %s",
+            unexpected,
+        )
+
+
+def _unexpected_values(conn, column: str, check: str) -> int:
+    return conn.execute(
+        text(f"SELECT COUNT(*) FROM payments WHERE {column} IS NULL OR NOT ({check})")
+    ).scalar()
+
+
+def _upgrade_postgres_checks() -> None:
+    # Phase 1: drop the legacy CHECKs, THEN normalise the legacy rows.
+    # The order matters — the old CHECK (method IN ('mock_card', …))
+    # itself rejects the new spellings, so an in-place UPDATE to
+    # 'card'/'upi' is impossible until the old constraint is gone.
+    try:
+        with engine.begin() as conn:
+            for name in ("ck_payments_method", "ck_payments_status"):
+                conn.execute(
+                    text(f"ALTER TABLE payments DROP CONSTRAINT IF EXISTS {name}")
+                )
+            _normalize_legacy_payment_methods(conn)
+    except Exception:
+        logger.exception(
+            "payments upgrade: legacy drop/normalise failed; continuing "
+            "boot without the constraint upgrade"
+        )
+        return
+    # Phase 2: add the widened CHECKs. Each gets its own transaction
+    # and its own guard: if rows still violate the new set (unexpected
+    # legacy values), or the DDL fails for any reason, log and skip —
+    # a constraint upgrade must never take the app down at boot again.
+    for name, column, check in (
+        ("ck_payments_method", "method", _METHOD_CHECK),
+        ("ck_payments_status", "status", _STATUS_CHECK),
     ):
-        conn.execute(text(f"ALTER TABLE payments DROP CONSTRAINT IF EXISTS {name}"))
-        conn.execute(text(f"ALTER TABLE payments ADD CONSTRAINT {name} CHECK ({check})"))
+        try:
+            with engine.begin() as conn:
+                if _unexpected_values(conn, column, check):
+                    logger.warning(
+                        "payments upgrade: skipping %s — existing rows "
+                        "still violate the new value set",
+                        name,
+                    )
+                    continue
+                conn.execute(
+                    text(f"ALTER TABLE payments ADD CONSTRAINT {name} CHECK ({check})")
+                )
+        except Exception:
+            logger.exception(
+                "payments upgrade: failed to add %s; continuing boot "
+                "without it",
+                name,
+            )
 
 
 def _upgrade_sqlite_checks(conn) -> None:
@@ -60,6 +149,22 @@ def _upgrade_sqlite_checks(conn) -> None:
     ).scalar()
     if not row or "mock_card" not in row:
         return  # fresh table (already new DDL) or nothing to do
+    # Legacy spellings cannot be UPDATEd in place on SQLite either —
+    # the old CHECK rejects the new values — so they are normalised by
+    # the CASE in the rebuild copy below. Values that are neither
+    # current, known-legacy, nor empty are NOT guessed at: skip the
+    # rebuild with a warning rather than crash the boot.
+    known = set(_ALLOWED_METHODS) | set(_LEGACY_METHOD_MAP) | {None, ""}
+    present = {
+        r[0] for r in conn.execute(text("SELECT DISTINCT method FROM payments"))
+    }
+    if present - known:
+        logger.warning(
+            "payments upgrade: skipping SQLite table rebuild — "
+            "unexpected legacy method values remain: %s",
+            sorted(present - known, key=str),
+        )
+        return
     # SQLite cannot alter a CHECK in place — rebuild, preserving rows.
     conn.execute(text("PRAGMA foreign_keys=OFF"))
     try:
@@ -70,8 +175,19 @@ def _upgrade_sqlite_checks(conn) -> None:
         }
         common = [c.name for c in Payment.__table__.columns if c.name in old_cols]
         cols = ", ".join(common)
+        method_case = (
+            "CASE WHEN method IS NULL OR method = '' THEN 'cod' "
+            "WHEN method = 'mock_card' THEN 'card' "
+            "WHEN method = 'mock_upi' THEN 'upi' ELSE method END"
+        )
+        select_cols = ", ".join(
+            method_case if c == "method" else c for c in common
+        )
         conn.execute(
-            text(f"INSERT INTO payments ({cols}) SELECT {cols} FROM payments_pre_hyperswitch")
+            text(
+                f"INSERT INTO payments ({cols}) SELECT {select_cols} "
+                "FROM payments_pre_hyperswitch"
+            )
         )
         conn.execute(text("DROP TABLE payments_pre_hyperswitch"))
     finally:
@@ -86,10 +202,14 @@ def upgrade_payments_table() -> None:
             return
         _add_missing_payment_columns(conn)
         dialect = conn.dialect.name
-        if dialect == "postgresql":
-            _upgrade_postgres_checks(conn)
-        elif dialect == "sqlite":
+        if dialect == "sqlite":
+            # Normalisation happens inside the rebuild copy (the old
+            # CHECK forbids updating the values in place).
             _upgrade_sqlite_checks(conn)
+    if dialect == "postgresql":
+        # Drops the legacy CHECKs, normalises rows, then adds the
+        # widened CHECKs — each step guarded, never raises.
+        _upgrade_postgres_checks()
 
 
 def init_db() -> None:
