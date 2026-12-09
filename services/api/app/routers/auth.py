@@ -6,8 +6,9 @@ from ..core.deps import get_current_user
 from ..core.errors import bad_request, conflict, unauthorized
 from ..core.security import create_access_token, hash_password, verify_password
 from ..db.base import get_db
-from ..models.users import User, Vendor
+from ..models.users import User, UserCheckoutDetails, Vendor
 from ..schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserOut
+from ..schemas.commerce import AddressIn
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -66,3 +67,25 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.get("/me/checkout-details", response_model=AddressIn | None)
+def my_checkout_details(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The delivery details saved from the user's last checkout (for
+    prefilling the checkout form), or null when they have never
+    completed one. Written by the checkout endpoint at order time —
+    there is deliberately no separate write endpoint, so the saved
+    copy can only ever be details that passed checkout validation."""
+    row = db.get(UserCheckoutDetails, current_user.id)
+    if row is None:
+        return None
+    return AddressIn(
+        name=row.name,
+        phone=row.phone,
+        line1=row.line1,
+        city=row.city,
+        pincode=row.pincode,
+    )

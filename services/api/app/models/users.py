@@ -35,6 +35,31 @@ class User(TimestampMixin, Base):
     vendor: Mapped["Vendor | None"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
+    checkout_details: Mapped["UserCheckoutDetails | None"] = relationship(
+        back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class UserCheckoutDetails(TimestampMixin, Base):
+    """The delivery details from the user's most recent checkout,
+    saved so the checkout form can be prefilled next time instead of
+    filled from scratch. One row per user, upserted at every order
+    placement. A separate table (not columns on `users`) so the
+    create-all bootstrap adds it cleanly to databases that already
+    exist — no migration needed on SQLite or Postgres."""
+
+    __tablename__ = "user_checkout_details"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    line1: Mapped[str] = mapped_column(String(255), nullable=False)
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    pincode: Mapped[str] = mapped_column(String(10), nullable=False)
+
+    user: Mapped["User"] = relationship(back_populates="checkout_details")
 
 
 class Vendor(TimestampMixin, Base):

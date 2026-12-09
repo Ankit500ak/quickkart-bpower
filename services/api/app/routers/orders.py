@@ -17,7 +17,7 @@ from ..core.errors import conflict, not_found
 from ..db.base import get_db
 from ..models.common import utcnow
 from ..models.orders import Order, OrderItem, VendorSubOrder
-from ..models.users import User
+from ..models.users import User, UserCheckoutDetails
 from ..schemas.commerce import CheckoutIn, OrderItemOut, OrderOut, PaymentOut, SubOrderOut
 from ..services.orders import place_order
 
@@ -104,6 +104,18 @@ def checkout(
     current_user: User = Depends(require_role("customer")),
 ):
     order = place_order(db, current_user, payload.address, payload.payment_method)
+    # Persist the delivery details on the account so the next checkout
+    # is prefilled (upsert — edited details replace the saved copy).
+    details = db.get(UserCheckoutDetails, current_user.id)
+    if details is None:
+        details = UserCheckoutDetails(user_id=current_user.id)
+        db.add(details)
+    details.name = payload.address.name
+    details.phone = payload.address.phone
+    details.line1 = payload.address.line1
+    details.city = payload.address.city
+    details.pincode = payload.address.pincode
+    db.commit()
     return _order_out(_load_order(db, order.id))
 
 

@@ -40,6 +40,19 @@ CREATE TABLE users (
 	CONSTRAINT ck_users_role CHECK (role IN ('customer', 'vendor', 'admin'))
 );
 
+CREATE TABLE user_checkout_details (
+	user_id UUID NOT NULL,
+	name VARCHAR(120) NOT NULL,
+	phone VARCHAR(20) NOT NULL,
+	line1 VARCHAR(255) NOT NULL,
+	city VARCHAR(80) NOT NULL,
+	pincode VARCHAR(10) NOT NULL,
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+	PRIMARY KEY (user_id),
+	FOREIGN KEY(user_id) REFERENCES users (id)
+);
+
 CREATE TABLE carts (
 	id UUID NOT NULL, 
 	user_id UUID NOT NULL, 
