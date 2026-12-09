@@ -36,6 +36,28 @@ def get_current_user(
     return user
 
 
+def get_optional_user(
+    credentials=Depends(_bearer), db: Session = Depends(get_db)
+) -> User | None:
+    """Like get_current_user but never raises: a missing/invalid token
+    simply means 'guest'. Used by endpoints that personalise when they
+    can and fall back to a public view when they cannot (e.g.
+    /recommendations)."""
+    if credentials is None:
+        return None
+    payload = decode_access_token(credentials.credentials)
+    if payload is None or "sub" not in payload:
+        return None
+    try:
+        user_id = uuid.UUID(payload["sub"])
+    except (ValueError, TypeError):
+        return None
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        return None
+    return user
+
+
 def require_role(*roles: str):
     """Dependency factory: allow only the given roles."""
 

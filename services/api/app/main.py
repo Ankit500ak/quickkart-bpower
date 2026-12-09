@@ -9,7 +9,17 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .core.config import settings
 from .core.errors import ApiError, error_body
-from .routers import admin, auth, cart, catalog, compare, orders, scraper, vendor
+from .routers import (
+    admin,
+    auth,
+    cart,
+    catalog,
+    compare,
+    orders,
+    recommendations,
+    scraper,
+    vendor,
+)
 
 _HTTP_CODES = {
     400: "bad_request",
@@ -74,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(vendor.router, prefix="/api/v1")
     app.include_router(admin.router, prefix="/api/v1")
     app.include_router(scraper.router, prefix="/api/v1")
+    app.include_router(recommendations.router, prefix="/api/v1")
     return app
 
 
