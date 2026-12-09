@@ -2,6 +2,7 @@ import Link from "next/link";
 import BestPriceBoard from "@/components/BestPriceBoard";
 import CategoryRail from "@/components/CategoryRail";
 import HomeMarket from "@/components/HomeMarket";
+import RecommendedSection from "@/components/RecommendedSection";
 
 export default function Home() {
   return (
@@ -54,6 +55,9 @@ export default function Home() {
           <CategoryRail linkBase="/marketplace" />
         </div>
       </section>
+
+      {/* ---- Recommended for you ---- */}
+      <RecommendedSection className="mt-12" />
 
       {/* ---- Best deals ---- */}
       <div className="mt-12">

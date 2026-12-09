@@ -14,7 +14,15 @@ import { inr } from "@/lib/format";
  * name, pack size, vendor line, bold price + struck MRP, and the
  * ADD → stepper control wired to the real cart.
  */
-export default function ProductCard({ product: p }: { product: Product }) {
+export default function ProductCard({
+  product: p,
+  reason,
+}: {
+  product: Product;
+  /** Why the recommendation engine picked this product (shown muted
+   * under the card details when rendered in a recommendations rail). */
+  reason?: string;
+}) {
   const [liked, setLiked] = useState(false);
   const out = !p.in_stock;
   const discount =
@@ -77,6 +85,11 @@ export default function ProductCard({ product: p }: { product: Product }) {
         <p className="mt-1 flex items-center gap-1 text-xs text-neutral-400">
           <StoreIcon className="h-3.5 w-3.5" />
           {p.vendor_store}
+        </p>
+      )}
+      {reason && (
+        <p className="mt-1.5 text-xs leading-snug text-neutral-400 italic">
+          {reason}
         </p>
       )}
 

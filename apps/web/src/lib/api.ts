@@ -123,6 +123,25 @@ export interface ProductDetail extends Product {
   prices: PriceOut[];
 }
 
+export interface Recommendation extends Product {
+  score: number;
+  reason: string;
+}
+
+export interface RecommendationList {
+  count: number;
+  personalized: boolean;
+  results: Recommendation[];
+}
+
+export interface CheckoutDetails {
+  name: string;
+  phone: string;
+  line1: string;
+  city: string;
+  pincode: string;
+}
+
 export interface CartItem {
   id: string;
   product_id: string;
@@ -130,6 +149,7 @@ export interface CartItem {
   brand: string | null;
   image_url: string | null;
   quantity_label: string;
+  vendor_id: string | null;
   vendor_store: string | null;
   unit_price: Money;
   qty: number;
@@ -375,11 +395,30 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   me: () => request<User>("/api/v1/auth/me"),
+  checkoutDetails: () =>
+    request<CheckoutDetails | null>("/api/v1/auth/me/checkout-details"),
 
   categories: () => request<Category[]>("/api/v1/categories"),
-  products: (params: { search?: string; category?: string; sort?: string }) =>
+  products: (params: {
+    search?: string;
+    category?: string;
+    sort?: string;
+    page?: number;
+    page_size?: number;
+  }) =>
     request<{ count: number; page: number; page_size: number; results: Product[] }>(
-      `/api/v1/products${qs(params)}`
+      `/api/v1/products${qs({
+        search: params.search,
+        category: params.category,
+        sort: params.sort,
+        page: params.page === undefined ? undefined : String(params.page),
+        page_size:
+          params.page_size === undefined ? undefined : String(params.page_size),
+      })}`
+    ),
+  recommendations: (limit = 10) =>
+    request<RecommendationList>(
+      `/api/v1/recommendations${qs({ limit: String(limit) })}`
     ),
   productDetail: (id: string) => request<ProductDetail>(`/api/v1/products/${id}`),
 
