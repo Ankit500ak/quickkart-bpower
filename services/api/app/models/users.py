@@ -83,5 +83,17 @@ class Vendor(TimestampMixin, Base):
     )
     # Label for settlement reference only — no real bank data is stored.
     bank_ref: Mapped[str | None] = mapped_column(String(120))
+    # Store / pickup address (real-world gap #7): where the delivery
+    # partner collects orders. Also the origin for the per-order ETA
+    # estimate. All nullable — pre-existing vendors have none until
+    # they fill in their profile.
+    address_line: Mapped[str | None] = mapped_column(Text)
+    city: Mapped[str | None] = mapped_column(String(80))
+    pincode: Mapped[str | None] = mapped_column(String(10))
+    # Statutory identifiers (gap #8): optional, format-validated at
+    # the API boundary. GSTIN is the 15-char Indian tax id; FSSAI is
+    # the 14-digit food-safety licence every food seller must display.
+    gstin: Mapped[str | None] = mapped_column(String(15))
+    fssai_licence: Mapped[str | None] = mapped_column(String(14))
 
     user: Mapped["User"] = relationship(back_populates="vendor")

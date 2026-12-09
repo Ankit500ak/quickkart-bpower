@@ -175,16 +175,24 @@ def seed(db: Session) -> dict:
             user_id=vendor_users["fresh"].id, store_name="Fresh Farms Daily",
             description="Dairy, eggs and fresh produce.", status="approved",
             commission_rate=Decimal("10.00"), bank_ref="demo-settlement-fresh",
+            address_line="Shop 12, Green Park Market, Sector 45",
+            city="Gurugram", pincode="122003",
+            gstin="06AAKCF1234A1Z5", fssai_licence="10012043001234",
         ),
         "daily": Vendor(
             user_id=vendor_users["daily"].id, store_name="Daily Needs Store",
             description="Staples, oils and household groceries.", status="approved",
             commission_rate=Decimal("12.00"), bank_ref="demo-settlement-daily",
+            address_line="44, Sadar Bazaar Road, Sector 12",
+            city="Gurugram", pincode="122001",
+            gstin="06BBNCD5678B2Z6", fssai_licence="10019022009876",
         ),
         "green": Vendor(
             user_id=vendor_users["green"].id, store_name="Green Basket",
             description="Vegetables — awaiting approval.", status="pending",
             commission_rate=Decimal("10.00"), bank_ref="demo-settlement-green",
+            address_line="Plot 7, Sabzi Mandi Lane, Sector 29",
+            city="Gurugram", pincode="122002",
         ),
     }
     db.add_all(vendors.values())

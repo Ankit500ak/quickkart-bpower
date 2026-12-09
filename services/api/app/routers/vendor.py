@@ -30,6 +30,7 @@ from ..schemas.vendor import (
     VendorProductOut,
     VendorProductUpdate,
     VendorProfileOut,
+    VendorProfileUpdate,
     VendorSubOrderOut,
     VendorSubOrderStatusIn,
 )
@@ -119,12 +120,7 @@ def _load_own_products(db: Session, vendor: Vendor) -> list[Product]:
     )
 
 
-@router.get("/profile", response_model=VendorProfileOut)
-def profile(
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_role("vendor")),
-):
-    vendor = _vendor_of(db, current_user)
+def _profile_out(vendor: Vendor, user: User) -> VendorProfileOut:
     return VendorProfileOut(
         id=vendor.id,
         store_name=vendor.store_name,
@@ -132,9 +128,41 @@ def profile(
         status=vendor.status,
         commission_rate=vendor.commission_rate,
         bank_ref=vendor.bank_ref,
-        owner_name=current_user.name,
-        owner_email=current_user.email,
+        owner_name=user.name,
+        owner_email=user.email,
+        address_line=vendor.address_line,
+        city=vendor.city,
+        pincode=vendor.pincode,
+        gstin=vendor.gstin,
+        fssai_licence=vendor.fssai_licence,
     )
+
+
+@router.get("/profile", response_model=VendorProfileOut)
+def profile(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("vendor")),
+):
+    vendor = _vendor_of(db, current_user)
+    return _profile_out(vendor, current_user)
+
+
+@router.patch("/profile", response_model=VendorProfileOut)
+def update_profile(
+    payload: VendorProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("vendor")),
+):
+    """Edit own store details: name/description, the pickup address
+    (gap #7) and the statutory GSTIN / FSSAI identifiers (gap #8).
+    Only fields present in the payload change; explicit null clears
+    an optional field."""
+    vendor = _vendor_of(db, current_user)
+    for field_name, value in payload.model_dump(exclude_unset=True).items():
+        setattr(vendor, field_name, value)
+    db.commit()
+    db.refresh(vendor)
+    return _profile_out(vendor, current_user)
 
 
 @router.get("/products", response_model=list[VendorProductOut])

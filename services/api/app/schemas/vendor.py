@@ -1,13 +1,19 @@
 """Vendor panel schemas (Task 2 vendor flow)."""
 
+import re
 import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .commerce import OrderItemOut
+
+# Indian GSTIN: 2-digit state code + 10-char PAN + entity/check chars.
+GSTIN_PATTERN = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
+# FSSAI licence: exactly 14 digits.
+FSSAI_PATTERN = re.compile(r"^[0-9]{14}$")
 
 
 class VendorProfileOut(BaseModel):
@@ -19,6 +25,48 @@ class VendorProfileOut(BaseModel):
     bank_ref: str | None
     owner_name: str
     owner_email: str
+    # Store / pickup address + statutory ids (gaps #7/#8).
+    address_line: str | None = None
+    city: str | None = None
+    pincode: str | None = None
+    gstin: str | None = None
+    fssai_licence: str | None = None
+
+
+class VendorProfileUpdate(BaseModel):
+    """What a vendor may edit on their own profile. Commission rate
+    and approval status are admin-owned and deliberately absent."""
+
+    store_name: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = None
+    address_line: str | None = Field(default=None, max_length=255)
+    city: str | None = Field(default=None, max_length=80)
+    pincode: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
+    gstin: str | None = None
+    fssai_licence: str | None = None
+
+    @field_validator("gstin")
+    @classmethod
+    def _check_gstin(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().upper()
+        if not GSTIN_PATTERN.match(value):
+            raise ValueError(
+                "GSTIN must be 15 characters: 2-digit state code, "
+                "10-character PAN, then entity/check characters"
+            )
+        return value
+
+    @field_validator("fssai_licence")
+    @classmethod
+    def _check_fssai(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not FSSAI_PATTERN.match(value):
+            raise ValueError("FSSAI licence must be exactly 14 digits")
+        return value
 
 
 class VendorProductIn(BaseModel):
