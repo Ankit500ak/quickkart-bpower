@@ -9,7 +9,7 @@ import {
   type VendorProduct,
   type VendorProfile,
 } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useRequireRole } from "@/lib/auth";
 import { inr } from "@/lib/format";
 
 const inputCls = "input w-full";
@@ -38,7 +38,7 @@ const EMPTY_FORM: FormState = {
 };
 
 export default function VendorProductsPage() {
-  const { user, loading } = useAuth();
+  const { user, loading } = useRequireRole();
   const [profile, setProfile] = useState<VendorProfile | null>(null);
   const [products, setProducts] = useState<VendorProduct[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -170,7 +170,14 @@ export default function VendorProductsPage() {
   }
 
   if (loading) return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">Loading…</main>;
-  if (!user || user.role !== "vendor") {
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <p className="text-neutral-500">Redirecting to login…</p>
+      </main>
+    );
+  }
+  if (user.role !== "vendor") {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
         <h1 className="text-3xl font-bold tracking-tight">Vendor panel</h1>

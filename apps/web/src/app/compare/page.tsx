@@ -184,6 +184,7 @@ function CompareInner() {
                 <ProductTile
                   name={r.name}
                   quantityLabel={r.quantity_label}
+                  imageUrl={r.image_url}
                   size="sm"
                 />
                 <div className="min-w-0 flex-1">

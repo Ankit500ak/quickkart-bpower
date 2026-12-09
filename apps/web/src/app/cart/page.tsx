@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import ProductTile from "@/components/ProductTile";
 import { PackageIcon } from "@/components/icons";
 import { api, type Cart } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useRequireRole } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import { inr } from "@/lib/format";
 
 export default function CartPage() {
-  const { user, loading } = useAuth();
+  const { user, loading } = useRequireRole();
   const { applyCart } = useCart();
   const [cart, setCart] = useState<Cart | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +48,14 @@ export default function CartPage() {
   }
 
   if (loading) return <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">Loading…</main>;
-  if (!user || user.role !== "customer") {
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <p className="text-neutral-500">Redirecting to login…</p>
+      </main>
+    );
+  }
+  if (user.role !== "customer") {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
         <h1 className="text-2xl font-extrabold tracking-tight">Your cart</h1>
@@ -97,6 +104,7 @@ export default function CartPage() {
                 <ProductTile
                   name={item.name}
                   quantityLabel={item.quantity_label}
+                  imageUrl={item.image_url}
                   size="sm"
                 />
                 <div className="min-w-44 flex-1">

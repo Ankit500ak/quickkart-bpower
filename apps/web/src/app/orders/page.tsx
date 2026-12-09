@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import OrderDetail from "@/components/OrderDetail";
 import { api, type Order } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useRequireRole } from "@/lib/auth";
 
 export default function OrdersPage() {
-  const { user, loading } = useAuth();
+  const { user, loading } = useRequireRole();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,7 +21,14 @@ export default function OrdersPage() {
   }, [user]);
 
   if (loading) return <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">Loading…</main>;
-  if (!user || user.role !== "customer") {
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <p className="text-neutral-500">Redirecting to login…</p>
+      </main>
+    );
+  }
+  if (user.role !== "customer") {
     return (
       <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
         <h1 className="text-3xl font-bold tracking-tight">Your orders</h1>

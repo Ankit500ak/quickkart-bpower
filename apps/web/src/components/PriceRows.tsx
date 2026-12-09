@@ -19,6 +19,7 @@ export default function PriceRows({ prices }: { prices: PriceOut[] }) {
     return <p className="text-sm text-neutral-500">No prices recorded yet.</p>;
   }
   return (
+    <>
     <ul className="space-y-1.5">
       {prices.map((p) => (
         <li
@@ -63,11 +64,36 @@ export default function PriceRows({ prices }: { prices: PriceOut[] }) {
           ) : (
             <span className="pill pill-red">Out of stock</span>
           )}
-          <span className="ml-auto text-xs text-neutral-400">
-            updated {timeAgo(p.fetched_at)} · {p.source}
+          <span className="ml-auto flex items-center gap-2 text-xs text-neutral-400">
+            updated {timeAgo(p.fetched_at)}
+            {p.source === "live" ? (
+              <span className="pill bg-emerald-600 text-white shadow-sm">
+                LIVE
+              </span>
+            ) : (
+              <span className="pill bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                SNAPSHOT
+              </span>
+            )}
+            {p.source_url && (
+              <a
+                href={p.source_url}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-cart-deep hover:underline dark:text-emerald-400"
+              >
+                Source ↗
+              </a>
+            )}
           </span>
         </li>
       ))}
     </ul>
+    <p className="mt-2 text-[11px] text-neutral-400">
+      LIVE = captured from the platform by the latest collector run ·
+      SNAPSHOT = last recorded price for that platform (see
+      docs/DATA_SOURCES.md).
+    </p>
+    </>
   );
 }

@@ -14,6 +14,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { api, getToken, setToken, type User } from "./api";
 
 interface AuthState {
@@ -117,4 +118,25 @@ export function useAuth(): AuthState {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
   return ctx;
+}
+
+/**
+ * Guard for protected pages (defect D-4): once auth state has loaded,
+ * an anonymous visitor is redirected to /login with a `next` parameter
+ * pointing back here, instead of being shown a dead-end message.
+ * Logged-in users with the wrong role are NOT bounced — pages keep
+ * their own "wrong account" notice for that case. Returns the same
+ * { user, loading } pair as useAuth so pages can swap it in directly.
+ */
+export function useRequireRole(): AuthState {
+  const auth = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, loading } = auth;
+  useEffect(() => {
+    if (!loading && !user) {
+      router.replace(`/login?next=${encodeURIComponent(pathname ?? "/")}`);
+    }
+  }, [user, loading, router, pathname]);
+  return auth;
 }

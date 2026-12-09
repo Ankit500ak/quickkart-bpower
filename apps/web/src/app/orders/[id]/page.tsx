@@ -5,10 +5,12 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import OrderDetail from "@/components/OrderDetail";
 import { api, type Order } from "@/lib/api";
+import { useRequireRole } from "@/lib/auth";
 import { inr } from "@/lib/format";
 
 export default function OrderDetailPage() {
   const params = useParams<{ id: string }>();
+  const { user, loading } = useRequireRole();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,7 +22,22 @@ export default function OrderDetailPage() {
       .catch((e: Error) => setError(e.message));
   }, [params.id]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    if (user) load();
+  }, [user, load]);
+
+  if (loading) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">Loading…</main>
+    );
+  }
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+        <p className="text-neutral-500">Redirecting to login…</p>
+      </main>
+    );
+  }
 
   async function pay() {
     setBusy(true);

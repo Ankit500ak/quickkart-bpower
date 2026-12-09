@@ -33,6 +33,7 @@ export default function ProductCard({ product: p }: { product: Product }) {
             <ProductTile
               name={p.name}
               quantityLabel={p.quantity_label}
+              imageUrl={p.image_url}
               size="card"
             />
           </div>

@@ -1,15 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth";
 
 const inputCls = "input w-full";
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const { login } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -21,12 +30,17 @@ export default function LoginPage() {
     setError(null);
     try {
       const user = await login(email, password);
+      // Protected pages bounce anonymous visitors here with ?next= —
+      // send them back where they were headed (same-origin paths only).
+      const next = searchParams.get("next");
       router.push(
-        user.role === "vendor"
-          ? "/vendor/products"
-          : user.role === "admin"
-            ? "/"
-            : "/marketplace"
+        next && next.startsWith("/") && !next.startsWith("//")
+          ? next
+          : user.role === "vendor"
+            ? "/vendor/products"
+            : user.role === "admin"
+              ? "/admin"
+              : "/marketplace"
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
@@ -49,7 +63,8 @@ export default function LoginPage() {
         <h1 className="text-2xl font-extrabold tracking-tight">Log in</h1>
         <p className="mt-2 text-sm text-neutral-500">
           Demo accounts use the password <code>demo1234</code> — e.g.{" "}
-          <code>customer@demo.in</code> or <code>vendor@demo.in</code>.
+          <code>customer@demo.in</code>, <code>vendor@demo.in</code> or{" "}
+          <code>admin@demo.in</code>.
         </p>
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>

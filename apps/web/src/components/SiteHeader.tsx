@@ -147,6 +147,11 @@ export default function SiteHeader() {
                 Vendor panel
               </Link>
             )}
+            {user?.role === "admin" && (
+              <Link href="/admin" className={navCls("/admin")}>
+                Admin
+              </Link>
+            )}
           </nav>
           <span className="ml-auto hidden text-xs text-neutral-400 md:block">
             Snapshot prices · simulated payments · demo build

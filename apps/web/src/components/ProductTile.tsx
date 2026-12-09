@@ -1,9 +1,14 @@
+"use client";
+
 /**
- * Image placeholder for a product: a soft-coloured block carrying the
- * product's initial. No external images exist for the demo catalog, so
- * this keeps cards/detail pages looking finished without hotlinking.
- * The colour is a deterministic hash of the product name.
+ * Product visual: when the catalog carries a real image URL for the
+ * product (its own platform listing image, captured by the collector),
+ * render it; on any load error — or when no image exists — fall back
+ * to the coloured initial tile, a soft block carrying the product's
+ * initial with a deterministic per-name colour.
  */
+import { useState } from "react";
+
 const PALETTES = [
   "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
@@ -17,11 +22,14 @@ export default function ProductTile({
   name,
   quantityLabel,
   size = "md",
+  imageUrl,
 }: {
   name: string;
   quantityLabel?: string | null;
   size?: "sm" | "md" | "lg" | "card";
+  imageUrl?: string | null;
 }) {
+  const [failed, setFailed] = useState(false);
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
   const palette = PALETTES[hash % PALETTES.length];
@@ -33,6 +41,24 @@ export default function ProductTile({
         : size === "card"
           ? "h-32 text-4xl"
           : "h-36 text-5xl";
+  if (imageUrl && !failed) {
+    return (
+      <div
+        className={`flex items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-neutral-100 dark:bg-neutral-900 dark:ring-neutral-800 ${dims}`}
+      >
+        {/* Remote catalog images come from platform CDNs; next/image
+            would need every host allow-listed, so a plain img with a
+            tile fallback is the pragmatic choice here. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={imageUrl}
+          alt={name}
+          className="h-full w-full object-contain"
+          onError={() => setFailed(true)}
+        />
+      </div>
+    );
+  }
   return (
     <div
       aria-hidden

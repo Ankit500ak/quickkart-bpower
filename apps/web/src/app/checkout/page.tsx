@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckIcon } from "@/components/icons";
 import { api, type Cart, type Order } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
+import { useRequireRole } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import { inr } from "@/lib/format";
 
@@ -13,7 +13,7 @@ const inputCls = "input w-full";
 type Method = "mock_card" | "mock_upi" | "cod";
 
 export default function CheckoutPage() {
-  const { user, loading } = useAuth();
+  const { user, loading } = useRequireRole();
   const { refresh: refreshCart } = useCart();
   const [cart, setCart] = useState<Cart | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
@@ -64,7 +64,14 @@ export default function CheckoutPage() {
   }
 
   if (loading) return <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">Loading…</main>;
-  if (!user || user.role !== "customer") {
+  if (!user) {
+    return (
+      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+        <p className="text-neutral-500">Redirecting to login…</p>
+      </main>
+    );
+  }
+  if (user.role !== "customer") {
     return (
       <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <h1 className="text-3xl font-bold tracking-tight">Checkout</h1>

@@ -75,6 +75,8 @@ export interface PriceOut {
   discount_pct: Money | null;
   in_stock: boolean;
   source: string;
+  image_url: string | null;
+  source_url: string | null;
   fetched_at: string;
   is_lowest: boolean;
 }
@@ -200,6 +202,79 @@ export interface VendorProduct {
   is_active: boolean;
 }
 
+/* -------------------------------- admin ---------------------------------- */
+
+export interface FetchJob {
+  id: string;
+  platform: string;
+  status: string;
+  items_found: number;
+  items_matched: number;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface AdminOverview {
+  users: number;
+  vendors_total: number;
+  vendors_pending: number;
+  vendors_approved: number;
+  products: number;
+  orders: number;
+  order_revenue: Money;
+  unsettled_payout: Money;
+  recent_fetch_jobs: FetchJob[];
+}
+
+export interface AdminVendor {
+  id: string;
+  store_name: string;
+  description: string | null;
+  status: string;
+  commission_rate: Money;
+  bank_ref: string | null;
+  owner_name: string;
+  owner_email: string;
+  product_count: number;
+  created_at: string;
+}
+
+export interface SettlementVendor {
+  vendor_id: string;
+  store_name: string;
+  sub_orders: number;
+  gross: Money;
+  commission: Money;
+  payout: Money;
+  settled_payout: Money;
+  pending_payout: Money;
+}
+
+export interface Settlements {
+  vendors: SettlementVendor[];
+  totals: {
+    gross: Money;
+    commission: Money;
+    payout: Money;
+    settled_payout: Money;
+    pending_payout: Money;
+  };
+}
+
+export interface Commission {
+  id: string;
+  order_id: string;
+  vendor_id: string;
+  store_name: string;
+  rate_applied: Money;
+  gross_amount: Money;
+  commission_amount: Money;
+  payout_amount: Money;
+  settled: boolean;
+  settled_at: string | null;
+}
+
 /* ------------------------------ endpoints -------------------------------- */
 
 export interface CompareParams {
@@ -310,4 +385,30 @@ export const api = {
       `/api/v1/vendor/products/${id}`,
       { method: "DELETE" }
     ),
+
+  adminOverview: () => request<AdminOverview>("/api/v1/admin/overview"),
+  adminVendors: (status?: string) =>
+    request<AdminVendor[]>(
+      `/api/v1/admin/vendors${qs({ status })}`
+    ),
+  adminApproveVendor: (id: string) =>
+    request<AdminVendor>(`/api/v1/admin/vendors/${id}/approve`, {
+      method: "POST",
+    }),
+  adminRejectVendor: (id: string) =>
+    request<AdminVendor>(`/api/v1/admin/vendors/${id}/reject`, {
+      method: "POST",
+    }),
+  adminSettlements: () => request<Settlements>("/api/v1/admin/settlements"),
+  adminCommissions: (settled?: boolean) =>
+    request<Commission[]>(
+      `/api/v1/admin/commissions${qs({
+        settled: settled === undefined ? undefined : String(settled),
+      })}`
+    ),
+  adminSettleCommission: (id: string) =>
+    request<Commission>(`/api/v1/admin/commissions/${id}/settle`, {
+      method: "POST",
+    }),
+  adminFetchJobs: () => request<FetchJob[]>("/api/v1/admin/fetch-jobs"),
 };
