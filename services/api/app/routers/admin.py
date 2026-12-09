@@ -35,6 +35,7 @@ from ..models.delivery import Delivery
 from ..models.jobs import PriceFetchJob
 from ..models.orders import Commission, Order, VendorSubOrder
 from ..models.users import User, Vendor
+from ..models.audit import AdminAuditLog
 from ..schemas.admin import (
     AdminCategoryOut,
     AdminOrderDetailOut,
@@ -43,6 +44,7 @@ from ..schemas.admin import (
     AdminProductOut,
     AdminProductUpdate,
     AdminVendorOut,
+    AuditLogOut,
     CategoryIn,
     CategoryUpdate,
     CommissionOut,
@@ -52,6 +54,7 @@ from ..schemas.admin import (
     SettlementVendorOut,
 )
 from ..schemas.commerce import CancelIn
+from ..services.audit import log_admin_action
 from ..schemas.delivery import (
     AssignDeliveryIn,
     CodSummaryRow,
@@ -168,9 +171,24 @@ def list_vendors(
     return [_vendor_out(db, v) for v in db.scalars(stmt)]
 
 
-def _set_vendor_status(db: Session, vendor_id: uuid.UUID, status: str) -> Vendor:
+def _set_vendor_status(
+    db: Session, vendor_id: uuid.UUID, status: str, admin: User
+) -> Vendor:
     vendor = _load_vendor(db, vendor_id)
+    previous = vendor.status
     vendor.status = status
+    log_admin_action(
+        db,
+        admin,
+        action=f"vendor.{status}",
+        entity_type="vendor",
+        entity_id=vendor.id,
+        detail={
+            "store_name": vendor.store_name,
+            "from_status": previous,
+            "to_status": status,
+        },
+    )
     db.commit()
     db.refresh(vendor)
     return vendor
@@ -180,18 +198,18 @@ def _set_vendor_status(db: Session, vendor_id: uuid.UUID, status: str) -> Vendor
 def approve_vendor(
     vendor_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
-    return _vendor_out(db, _set_vendor_status(db, vendor_id, "approved"))
+    return _vendor_out(db, _set_vendor_status(db, vendor_id, "approved", admin))
 
 
 @router.post("/vendors/{vendor_id}/reject", response_model=AdminVendorOut)
 def reject_vendor(
     vendor_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
-    return _vendor_out(db, _set_vendor_status(db, vendor_id, "rejected"))
+    return _vendor_out(db, _set_vendor_status(db, vendor_id, "rejected", admin))
 
 
 @router.get("/settlements", response_model=SettlementsOut)
@@ -280,7 +298,7 @@ def list_commissions(
 def settle_commission(
     commission_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
     commission = db.scalar(
         select(Commission)
@@ -293,8 +311,26 @@ def settle_commission(
         raise conflict(
             "This commission is already settled", code="commission_already_settled"
         )
+    if commission.reversed_at is not None:
+        raise conflict(
+            "This commission was reversed when its order was cancelled "
+            "and cannot be settled",
+            code="commission_reversed",
+        )
     commission.settled = True
     commission.settled_at = utcnow()
+    log_admin_action(
+        db,
+        admin,
+        action="commission.settle",
+        entity_type="commission",
+        entity_id=commission.id,
+        detail={
+            "store_name": commission.vendor.store_name,
+            "payout_amount": str(commission.payout_amount),
+            "commission_amount": str(commission.commission_amount),
+        },
+    )
     db.commit()
     return CommissionOut(
         id=commission.id,
@@ -390,16 +426,29 @@ def cancel_order_admin(
     order_id: uuid.UUID,
     payload: CancelIn | None = None,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
     """Admin cancellation — same reversal service as the customer
     path (stock restored, commission zeroed, refund issued)."""
     order = _load_order(db, order_id)
     if order is None:
         raise not_found("Order not found")
-    cancel_order_service(
+    refunds = cancel_order_service(
         db, order, actor="admin", reason=(payload.reason if payload else None)
     )
+    log_admin_action(
+        db,
+        admin,
+        action="order.cancel",
+        entity_type="order",
+        entity_id=order.id,
+        detail={
+            "reason": payload.reason if payload else None,
+            "refunds": len(refunds),
+            "refunded_total": str(sum((r.amount for r in refunds), ZERO)),
+        },
+    )
+    db.commit()
     db.expire_all()  # the service committed; drop cached relationships
     order = _load_order(db, order_id)
     return AdminOrderDetailOut(
@@ -474,7 +523,7 @@ def update_product(
     product_id: uuid.UUID,
     payload: AdminProductUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
     """Admin edit of ANY vendor's product — same write paths as the
     vendor panel (own-platform price row + inventory), minus the
@@ -535,6 +584,14 @@ def update_product(
         if data.get("low_stock_threshold") is not None:
             product.inventory.low_stock_threshold = data["low_stock_threshold"]
 
+    log_admin_action(
+        db,
+        admin,
+        action="product.update",
+        entity_type="product",
+        entity_id=product.id,
+        detail={"name": product.name, "fields": sorted(data.keys())},
+    )
     db.commit()
     return _admin_product_out(db, _load_any_product(db, product_id))
 
@@ -543,10 +600,18 @@ def update_product(
 def delete_product(
     product_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
     product = _load_any_product(db, product_id)
+    detail = {
+        "name": product.name,
+        "vendor_store": product.vendor.store_name if product.vendor else None,
+    }
     db.delete(product)
+    log_admin_action(
+        db, admin, action="product.delete", entity_type="product",
+        entity_id=product_id, detail=detail,
+    )
     db.commit()
     return {"status": "deleted", "product_id": str(product_id)}
 
@@ -602,12 +667,21 @@ def list_categories(
 def create_category(
     payload: CategoryIn,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
     slug = payload.slug or _slugify(payload.name)
     _check_category_unique(db, payload.name, slug)
     category = Category(name=payload.name, slug=slug)
     db.add(category)
+    db.flush()
+    log_admin_action(
+        db,
+        admin,
+        action="category.create",
+        entity_type="category",
+        entity_id=category.id,
+        detail={"name": category.name, "slug": category.slug},
+    )
     db.commit()
     db.refresh(category)
     return _category_out(db, category)
@@ -618,7 +692,7 @@ def update_category(
     category_id: uuid.UUID,
     payload: CategoryUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
     category = db.get(Category, category_id)
     if category is None:
@@ -627,8 +701,17 @@ def update_category(
     new_name = data.get("name", category.name)
     new_slug = data.get("slug", category.slug)
     _check_category_unique(db, new_name, new_slug, exclude_id=category.id)
+    previous = {"name": category.name, "slug": category.slug}
     category.name = new_name
     category.slug = new_slug
+    log_admin_action(
+        db,
+        admin,
+        action="category.update",
+        entity_type="category",
+        entity_id=category.id,
+        detail={"from": previous, "to": {"name": new_name, "slug": new_slug}},
+    )
     db.commit()
     db.refresh(category)
     return _category_out(db, category)
@@ -638,19 +721,24 @@ def update_category(
 def delete_category(
     category_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
     """Deleting a category detaches its products (category becomes
     'uncategorised') rather than deleting the products themselves."""
     category = db.get(Category, category_id)
     if category is None:
         raise not_found("Category not found")
+    detail = {"name": category.name, "slug": category.slug}
     db.execute(
         update(Product)
         .where(Product.category_id == category_id)
         .values(category_id=None)
     )
     db.delete(category)
+    log_admin_action(
+        db, admin, action="category.delete", entity_type="category",
+        entity_id=category_id, detail=detail,
+    )
     db.commit()
     return {"status": "deleted", "category_id": str(category_id)}
 
@@ -734,7 +822,7 @@ def assign(
     delivery_id: uuid.UUID,
     payload: AssignDeliveryIn,
     db: Session = Depends(get_db),
-    _: User = Depends(require_role("admin")),
+    admin: User = Depends(require_role("admin")),
 ):
     delivery = _load_delivery(db, delivery_id)
     if delivery is None:
@@ -743,6 +831,15 @@ def assign(
     if partner is None or partner.role != "delivery" or not partner.is_active:
         raise not_found("Delivery partner not found")
     delivery = assign_delivery(db, delivery, partner)
+    log_admin_action(
+        db,
+        admin,
+        action="delivery.assign",
+        entity_type="delivery",
+        entity_id=delivery.id,
+        detail={"partner_name": partner.name, "partner_id": str(partner.id)},
+    )
+    db.commit()
     return delivery_out(_load_delivery(db, delivery.id))
 
 
@@ -776,6 +873,42 @@ def cod_summary(
             )
         )
     return summary
+
+
+# --- Audit log (gap #9) --------------------------------------------------------
+
+
+@router.get("/audit-log", response_model=list[AuditLogOut])
+def audit_log(
+    action: str | None = Query(default=None),
+    entity_type: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    stmt = (
+        select(AdminAuditLog)
+        .options(selectinload(AdminAuditLog.admin))
+        .order_by(AdminAuditLog.created_at.desc())
+        .limit(limit)
+    )
+    if action:
+        stmt = stmt.where(AdminAuditLog.action == action)
+    if entity_type:
+        stmt = stmt.where(AdminAuditLog.entity_type == entity_type)
+    return [
+        AuditLogOut(
+            id=entry.id,
+            admin_name=entry.admin.name,
+            admin_email=entry.admin.email,
+            action=entry.action,
+            entity_type=entry.entity_type,
+            entity_id=entry.entity_id,
+            detail=entry.detail,
+            created_at=entry.created_at,
+        )
+        for entry in db.scalars(stmt)
+    ]
 
 
 @router.post("/deliveries/{delivery_id}/cod-remit", response_model=DeliveryOut)

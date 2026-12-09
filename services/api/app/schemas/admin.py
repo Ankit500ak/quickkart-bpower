@@ -9,6 +9,17 @@ from pydantic import BaseModel, Field
 from .commerce import OrderOut
 
 
+class AuditLogOut(BaseModel):
+    id: uuid.UUID
+    admin_name: str
+    admin_email: str
+    action: str
+    entity_type: str
+    entity_id: str
+    detail: dict | None
+    created_at: datetime
+
+
 class AdminVendorOut(BaseModel):
     id: uuid.UUID
     store_name: str
