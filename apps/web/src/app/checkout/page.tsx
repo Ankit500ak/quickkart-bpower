@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckIcon } from "@/components/icons";
 import { api, type Cart, type Order } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
@@ -9,6 +9,12 @@ import { useCart } from "@/lib/cart";
 import { inr } from "@/lib/format";
 
 const inputCls = "input w-full";
+
+// Guest/return-visit draft: the form persists to localStorage as the
+// user types, so a half-filled (or previously placed) address comes
+// back prefilled. Logged-in users additionally get their account's
+// saved details from the server, which take precedence.
+const DRAFT_KEY = "qk_checkout_draft";
 
 type Method = "mock_card" | "mock_upi" | "cod";
 
@@ -28,11 +34,48 @@ export default function CheckoutPage() {
     pincode: "",
   });
 
+  const dirtyRef = useRef(false);
+  const [prefilled, setPrefilled] = useState(false);
+
   useEffect(() => {
     if (user?.role === "customer") {
       api.getCart().then(setCart).catch(() => setCart({ items: [], total: 0 }));
+      // Prefill: the account's saved details (from the last completed
+      // checkout) win; the local draft is the fallback.
+      api
+        .checkoutDetails()
+        .then((saved) => {
+          if (saved) {
+            setAddress(saved);
+            setPrefilled(true);
+            return;
+          }
+          throw new Error("no saved details");
+        })
+        .catch(() => {
+          try {
+            const draft = window.localStorage.getItem(DRAFT_KEY);
+            if (draft) {
+              setAddress((a) => ({ ...a, ...JSON.parse(draft) }));
+              setPrefilled(true);
+            }
+          } catch {
+            /* a corrupt draft is ignored — the form starts blank */
+          }
+        });
     }
   }, [user]);
+
+  // Persist the draft as the user types (never for a pristine form, so
+  // an untouched visit can't wipe a saved draft with empty fields).
+  useEffect(() => {
+    if (!dirtyRef.current) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(address));
+    } catch {
+      /* storage unavailable — prefill simply won't happen next time */
+    }
+  }, [address]);
 
   async function placeOrder(e: FormEvent) {
     e.preventDefault();
@@ -41,6 +84,13 @@ export default function CheckoutPage() {
     try {
       const placed = await api.checkout({ address, payment_method: method });
       setOrder(placed);
+      // The server saved these details to the account; mirror them in
+      // the local draft too so the form stays prefilled everywhere.
+      try {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify(address));
+      } catch {
+        /* ignore — the server copy is authoritative for this account */
+      }
       // The server cleared the cart — mirror that in the header button.
       void refreshCart();
     } catch (err) {
@@ -184,6 +234,14 @@ export default function CheckoutPage() {
         </p>
       )}
 
+      {prefilled && (
+        <p className="alert-success mt-4">
+          Delivery details prefilled from your last order — edit anything
+          that changed and place the order; the edited details are saved
+          for next time.
+        </p>
+      )}
+
       <form onSubmit={placeOrder} className="card mt-6 space-y-4 p-5 sm:p-6">
         {(
           [
@@ -202,9 +260,10 @@ export default function CheckoutPage() {
               id={key}
               required
               value={address[key]}
-              onChange={(e) =>
-                setAddress((a) => ({ ...a, [key]: e.target.value }))
-              }
+              onChange={(e) => {
+                dirtyRef.current = true;
+                setAddress((a) => ({ ...a, [key]: e.target.value }));
+              }}
               className={inputCls}
             />
           </div>
