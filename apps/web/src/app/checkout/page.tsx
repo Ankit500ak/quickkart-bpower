@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckIcon } from "@/components/icons";
+import PaymentPanel from "@/components/PaymentPanel";
 import { api, type Cart, type Order } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
@@ -10,20 +11,31 @@ import { inr } from "@/lib/format";
 
 const inputCls = "input w-full";
 
+// The 'test' payment method is gated server-side to the seeded demo
+// accounts (@demo.in). The option is only rendered for those accounts
+// so other users never see a method they cannot use.
+const DEMO_EMAILS = new Set([
+  "admin@demo.in",
+  "customer@demo.in",
+  "vendor@demo.in",
+  "vendor2@demo.in",
+  "vendor3@demo.in",
+]);
+
 // Guest/return-visit draft: the form persists to localStorage as the
 // user types, so a half-filled (or previously placed) address comes
 // back prefilled. Logged-in users additionally get their account's
 // saved details from the server, which take precedence.
 const DRAFT_KEY = "qk_checkout_draft";
 
-type Method = "mock_card" | "mock_upi" | "cod";
+type Method = "card" | "upi" | "cod" | "test";
 
 export default function CheckoutPage() {
   const { user, loading } = useRequireRole();
   const { refresh: refreshCart } = useCart();
   const [cart, setCart] = useState<Cart | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const [method, setMethod] = useState<Method>("mock_card");
+  const [method, setMethod] = useState<Method>("card");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState({
@@ -100,19 +112,6 @@ export default function CheckoutPage() {
     }
   }
 
-  async function pay() {
-    if (!order) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setOrder(await api.payOrder(order.id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Payment failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (loading) return <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">Loading…</main>;
   if (!user) {
     return (
@@ -138,8 +137,9 @@ export default function CheckoutPage() {
 
   /* ------------------------- success / pay step ------------------------- */
   if (order) {
-    const payment = order.payments[0];
-    const needsPay = payment && payment.status === "initiated";
+    const payment = order.payments[order.payments.length - 1];
+    const needsPay =
+      payment && payment.method !== "cod" && payment.status !== "success";
     return (
       <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
         <div className="flex items-center gap-4">
@@ -181,30 +181,19 @@ export default function CheckoutPage() {
 
         {error && <p className="alert-error mt-4">{error}</p>}
 
-        {needsPay ? (
-          <div className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/30">
-            <p className="flex flex-wrap items-center gap-2 font-semibold">
-              Simulated payment
-              <span className="pill bg-amber-500 text-white">SIMULATED</span>
-            </p>
-            <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-              No real payment gateway is integrated and no money moves.
-              This button flips the mock payment record to “success” so the
-              order flow can be demonstrated end to end.
-            </p>
-            <button
-              onClick={pay}
-              disabled={busy}
-              className="btn-primary mt-3"
-            >
-              {busy ? "Processing…" : `Pay ${inr(order.total_amount)} (simulated)`}
-            </button>
-          </div>
-        ) : (
+        <PaymentPanel order={order} onUpdated={setOrder} />
+
+        {payment && payment.method === "cod" && (
           <p className="alert-success mt-6">
-            {order.payment_status === "paid"
-              ? "Payment recorded (simulated). "
-              : "Cash on delivery selected. "}
+            Cash on delivery selected — pay in cash when your order
+            arrives.{" "}
+            <Link href={`/orders/${order.id}`} className="font-medium underline">
+              View order details
+            </Link>
+          </p>
+        )}
+        {order.payment_status === "paid" && (
+          <p className="mt-4 text-sm">
             <Link href={`/orders/${order.id}`} className="font-medium underline">
               View order details
             </Link>
@@ -274,11 +263,23 @@ export default function CheckoutPage() {
           <div className="space-y-2">
             {(
               [
-                ["mock_card", "Card", "simulated, no real gateway", true],
-                ["mock_upi", "UPI", "simulated, no real gateway", true],
-                ["cod", "Cash on delivery", "pay in cash when it arrives", false],
+                ["card", "Card", "via Hyperswitch", "HYPERSWITCH"],
+                ["upi", "UPI", "via Hyperswitch", "HYPERSWITCH"],
+                ["cod", "Cash on delivery", "pay in cash when it arrives", null],
+                // Demo accounts only — the server rejects this method
+                // for anyone else, and it is not rendered for them.
+                ...(DEMO_EMAILS.has(user.email.toLowerCase())
+                  ? [
+                      [
+                        "test",
+                        "Test payment",
+                        "instant success, demo accounts only",
+                        "DEMO ONLY",
+                      ] as const,
+                    ]
+                  : []),
               ] as const
-            ).map(([value, title, note, simulated]) => (
+            ).map(([value, title, note, pill]) => (
               <label
                 key={value}
                 className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${
@@ -296,9 +297,13 @@ export default function CheckoutPage() {
                 />
                 <span className="font-medium">{title}</span>
                 <span className="text-sm text-neutral-500">{note}</span>
-                {simulated && (
-                  <span className="pill bg-amber-500 text-white ml-auto">
-                    SIMULATED
+                {pill && (
+                  <span
+                    className={`pill text-white ml-auto ${
+                      value === "test" ? "bg-violet-500" : "bg-sky-600"
+                    }`}
+                  >
+                    {pill}
                   </span>
                 )}
               </label>

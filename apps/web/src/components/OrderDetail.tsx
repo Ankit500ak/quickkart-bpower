@@ -14,7 +14,9 @@ function statusPill(status: string) {
  * payment state. Used by the history list and the detail page. */
 export default function OrderDetail({ order }: { order: Order }) {
   const addr = order.address_snapshot;
-  const payment = order.payments[0];
+  // The latest attempt is the payment that describes the order now;
+  // earlier failed attempts stay in the record (see PaymentPanel).
+  const payment = order.payments[order.payments.length - 1];
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -24,9 +26,11 @@ export default function OrderDetail({ order }: { order: Order }) {
           payment: {order.payment_status}
           {payment ? ` (${payment.method.replace("_", " ")})` : ""}
         </span>
-        {payment && payment.method !== "cod" && (
-          <span className="pill bg-amber-500 text-white">SIMULATED</span>
-        )}
+        {payment && payment.method === "test" ? (
+          <span className="pill bg-violet-500 text-white">DEMO TEST</span>
+        ) : payment && payment.test_mode ? (
+          <span className="pill bg-amber-500 text-white">TEST MODE</span>
+        ) : null}
         <span className="ml-auto text-sm text-neutral-400">
           {new Date(order.placed_at).toLocaleString("en-IN")}
         </span>
@@ -36,6 +40,16 @@ export default function OrderDetail({ order }: { order: Order }) {
         <p className="mt-2 text-sm text-neutral-500">
           Deliver to: {addr.name}, {addr.line1}, {addr.city} — {addr.pincode}{" "}
           ({addr.phone})
+        </p>
+      )}
+
+      {payment && payment.provider_payment_id && (
+        <p className="mt-1 text-xs text-neutral-400">
+          Payment ID{" "}
+          <span className="font-mono">{payment.provider_payment_id}</span>
+          {payment.instrument_label ? ` · ${payment.instrument_label}` : ""}
+          {payment.provider ? ` · via ${payment.provider}` : ""}
+          {` · attempt status: ${payment.status}`}
         </p>
       )}
 

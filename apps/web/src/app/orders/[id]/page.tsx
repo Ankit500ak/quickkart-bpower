@@ -4,16 +4,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import OrderDetail from "@/components/OrderDetail";
+import PaymentPanel from "@/components/PaymentPanel";
 import { api, type Order } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
-import { inr } from "@/lib/format";
 
 export default function OrderDetailPage() {
   const params = useParams<{ id: string }>();
   const { user, loading } = useRequireRole();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
     api
@@ -39,18 +38,6 @@ export default function OrderDetailPage() {
     );
   }
 
-  async function pay() {
-    setBusy(true);
-    setError(null);
-    try {
-      setOrder(await api.payOrder(params.id));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Payment failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   if (error && !order) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
@@ -65,8 +52,6 @@ export default function OrderDetailPage() {
     return <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">Loading…</main>;
   }
 
-  const needsPay = order.payments.some((p) => p.status === "initiated");
-
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <Link href="/orders" className="text-sm font-medium font-bold text-cart">
@@ -76,27 +61,11 @@ export default function OrderDetailPage() {
       <div className="card mt-5 p-5">
         <OrderDetail order={order} />
       </div>
-      {error && (
-        <p className="alert-error mt-4">{error}</p>
-      )}
-      {needsPay && (
-        <div className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/30">
-          <p className="flex flex-wrap items-center gap-2 font-semibold">
-            Payment pending — simulated gateway
-            <span className="pill bg-amber-500 text-white">SIMULATED</span>
-          </p>
-          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-            No real money moves; this confirms the mock payment record.
-          </p>
-          <button
-            onClick={pay}
-            disabled={busy}
-            className="btn-primary mt-3"
-          >
-            {busy ? "Processing…" : `Pay ${inr(order.total_amount)} (simulated)`}
-          </button>
-        </div>
-      )}
+      {error && <p className="alert-error mt-4">{error}</p>}
+      {/* Renders the pay/retry/status panel for card, UPI and the
+          demo-only test method; renders nothing for COD or when no
+          payment exists. Shows the payment summary once paid. */}
+      <PaymentPanel order={order} onUpdated={setOrder} />
     </main>
   );
 }

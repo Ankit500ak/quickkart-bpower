@@ -190,6 +190,18 @@ export interface Payment {
   status: string;
   provider_ref: string | null;
   paid_at: string | null;
+  provider: string | null;
+  provider_payment_id: string | null;
+  provider_status: string | null;
+  test_mode: boolean;
+  instrument_label: string | null;
+  error_message: string | null;
+}
+
+export interface PaymentStatus {
+  order_id: string;
+  order_payment_status: string;
+  payment: Payment | null;
 }
 
 export interface Order {
@@ -462,14 +474,22 @@ export const api = {
       city: string;
       pincode: string;
     };
-    payment_method: "mock_card" | "mock_upi" | "cod";
+    payment_method: "card" | "upi" | "cod" | "test";
   }) =>
     request<Order>("/api/v1/orders", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
-  payOrder: (orderId: string) =>
-    request<Order>(`/api/v1/orders/${orderId}/pay`, { method: "POST" }),
+  payOrder: (
+    orderId: string,
+    instrument?: { card_number?: string; upi_id?: string }
+  ) =>
+    request<Order>(`/api/v1/orders/${orderId}/pay`, {
+      method: "POST",
+      body: instrument ? JSON.stringify(instrument) : undefined,
+    }),
+  paymentStatus: (orderId: string) =>
+    request<PaymentStatus>(`/api/v1/orders/${orderId}/payment`),
   orders: () => request<Order[]>("/api/v1/orders"),
   order: (id: string) => request<Order>(`/api/v1/orders/${id}`),
 
