@@ -34,6 +34,7 @@ from ..schemas.vendor import (
     VendorSubOrderOut,
     VendorSubOrderStatusIn,
 )
+from ..services.cancellation import cancel_sub_order
 from ..services.orders import sync_parent_status
 from ..services.pricing import own_platform
 
@@ -453,6 +454,12 @@ def update_order_status(
                 "will mark it delivered when it reaches the customer",
                 code="delivery_partner_assigned",
             )
+    if payload.status == "cancelled":
+        # A vendor cancellation is a real cancellation: stock,
+        # commission and the customer's money are reversed by the
+        # shared service, exactly like a customer/admin cancel.
+        cancel_sub_order(db, sub, actor="vendor")
+        return _sub_order_out(_own_sub_order(db, vendor, sub_order_id))
     sub.status = payload.status
     _sync_parent_status(db, sub.order)
     db.commit()

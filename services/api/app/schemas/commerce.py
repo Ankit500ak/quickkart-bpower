@@ -82,6 +82,12 @@ class PayIn(BaseModel):
     upi_id: str | None = Field(default=None, max_length=64)
 
 
+class CancelIn(BaseModel):
+    """Optional body for the cancel endpoints."""
+
+    reason: str | None = Field(default=None, max_length=255)
+
+
 class OrderItemOut(BaseModel):
     product_id: uuid.UUID
     name: str

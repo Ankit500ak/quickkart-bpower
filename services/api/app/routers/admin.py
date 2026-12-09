@@ -51,12 +51,14 @@ from ..schemas.admin import (
     SettlementTotalsOut,
     SettlementVendorOut,
 )
+from ..schemas.commerce import CancelIn
 from ..schemas.delivery import (
     AssignDeliveryIn,
     CodSummaryRow,
     DeliveryOut,
     DeliveryPartnerOut,
 )
+from ..services.cancellation import cancel_order as cancel_order_service
 from ..services.delivery import assign_delivery
 from ..services.pricing import own_platform
 from .delivery import _load_delivery, delivery_out
@@ -381,6 +383,30 @@ def get_order(
         customer_email=order.user.email,
     )
     return detail
+
+
+@router.post("/orders/{order_id}/cancel", response_model=AdminOrderDetailOut)
+def cancel_order_admin(
+    order_id: uuid.UUID,
+    payload: CancelIn | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    """Admin cancellation — same reversal service as the customer
+    path (stock restored, commission zeroed, refund issued)."""
+    order = _load_order(db, order_id)
+    if order is None:
+        raise not_found("Order not found")
+    cancel_order_service(
+        db, order, actor="admin", reason=(payload.reason if payload else None)
+    )
+    db.expire_all()  # the service committed; drop cached relationships
+    order = _load_order(db, order_id)
+    return AdminOrderDetailOut(
+        **_order_out(order).model_dump(),
+        customer_name=order.user.name,
+        customer_email=order.user.email,
+    )
 
 
 # --- Management: products -----------------------------------------------------

@@ -21,6 +21,7 @@ from ..models.users import User, UserCheckoutDetails
 from ..models.delivery import Delivery
 from ..payments.service import latest_payment, pay_order, payment_out, refund_out
 from ..schemas.commerce import (
+    CancelIn,
     CheckoutIn,
     CustomerOrderOut,
     CustomerSubOrderOut,
@@ -31,6 +32,7 @@ from ..schemas.commerce import (
     SubOrderOut,
 )
 from ..schemas.delivery import DeliveryTrackingOut
+from ..services.cancellation import cancel_order, cancel_sub_order
 from ..services.orders import place_order
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -234,6 +236,49 @@ def payment_status(
         order_payment_status=order.payment_status,
         payment=payment_out(payment) if payment else None,
     )
+
+
+@router.post("/{order_id}/cancel", response_model=CustomerOrderOut)
+def cancel_my_order(
+    order_id: uuid.UUID,
+    payload: CancelIn | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("customer")),
+):
+    """Cancel the whole order (every sub-order still in the cancel
+    window: placed/confirmed). Stock, commission and payment are
+    reversed by the cancellation service; a shipped order is a 409."""
+    order = _own_order(db, order_id, current_user)
+    cancel_order(
+        db, order, actor="customer", reason=(payload.reason if payload else None)
+    )
+    db.expire_all()  # the service committed; drop cached relationships
+    return _customer_order_out(_load_order(db, order.id))
+
+
+@router.post(
+    "/{order_id}/sub-orders/{sub_order_id}/cancel",
+    response_model=CustomerOrderOut,
+)
+def cancel_my_sub_order(
+    order_id: uuid.UUID,
+    sub_order_id: uuid.UUID,
+    payload: CancelIn | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("customer")),
+):
+    """Cancel ONE vendor's slice of a multi-vendor order (partial
+    cancellation): only that subtotal is refunded; the rest of the
+    order — and the delivery fee — stays live."""
+    order = _own_order(db, order_id, current_user)
+    sub = next((s for s in order.sub_orders if s.id == sub_order_id), None)
+    if sub is None:
+        raise not_found("Sub-order not found")
+    cancel_sub_order(
+        db, sub, actor="customer", reason=(payload.reason if payload else None)
+    )
+    db.expire_all()
+    return _customer_order_out(_load_order(db, order.id))
 
 
 @router.get("", response_model=list[CustomerOrderOut])
