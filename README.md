@@ -2,11 +2,11 @@
 
 One platform that is **both** a quick-commerce price-comparison engine (Blinkit / Zepto / our own marketplace) **and** a multi-vendor marketplace, sharing a single catalog, one FastAPI backend, and one PostgreSQL database.
 
-- **Task 1 — Price comparison:** search a grocery product and see per-platform prices, discounts, stock and last-updated time, with the lowest price highlighted.
-- **Task 2 — Marketplace:** customers buy from multiple vendors in one cart; checkout splits the order per vendor and computes commission and payouts.
-- **Task 3 — Backend & DB:** FastAPI + SQLAlchemy 2.0 + PostgreSQL, 11+ entities, JWT auth with server-side role enforcement.
+- **Task 1 — Price comparison:** search a grocery product and see per-platform prices, discounts, stock and last-updated time, with the lowest in-stock price highlighted. Every price row is badged **LIVE** or **SNAPSHOT** with a source link (see the data-honesty note below).
+- **Task 2 — Marketplace:** customers buy from multiple vendors in one cart; checkout splits the order per vendor and computes commission and payouts. An **admin panel** (`/admin`) handles vendor approvals and commission settlements.
+- **Task 3 — Backend & DB:** FastAPI + SQLAlchemy 2.0 + PostgreSQL, 15 tables, JWT auth with server-side role enforcement (real 403s, vendor ownership checks, approval gate).
 - **Task 4 — Process:** incremental git history, `.env.example`, this README.
-- **Task 5 — Explanation:** see `docs/EXPLANATION.md`.
+- **Task 5 — Explanation:** see `docs/TECHNICAL_EXPLANATION.md`.
 
 ## Stack
 
@@ -26,7 +26,7 @@ docker compose up --build        # Postgres + API (auto-migrates + seeds) + web
 # Web:  http://localhost:3000
 ```
 
-Without Docker (API only, SQLite fallback):
+Without Docker (SQLite fallback):
 
 ```bash
 cd services/api
@@ -34,8 +34,16 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m app.db.init_db         # create schema
 python -m app.seed.seed_data     # load demo data
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload    # API on :8000
+
+cd apps/web
+npm install
+npm run dev                      # web on :3000 (NEXT_PUBLIC_API_URL defaults to localhost:8000)
 ```
+
+Tests: `cd services/api && python -m pytest tests/ -q` — 43 tests
+(auth/RBAC, compare correctness, order-split + commission math, admin
+panel, collector parsers, pipeline upserts).
 
 ## Demo accounts (seeded)
 
@@ -51,17 +59,17 @@ One shared password for all demo accounts: **`demo1234`**
 
 ## What's real, what's simulated (data honesty note)
 
-- **Prices in the demo are stored snapshots, not live scrapes.** Seed data (labelled `source = "seed"`, with the actual seed time as `fetched_at`) includes the sample products and prices from the assignment brief, plus common grocery staples. The UI always shows each price's fetch time.
-- **No anti-bot circumvention is implemented.** Blinkit and Zepto actively block automated access. The ingestion layer (`scraper/`) sits behind a collector interface with rate limiting, retries and caching, and ships with a `DEMO_MODE` fixture path that exercises the full parse → match → store pipeline. In production, this interface is where a licensed or partner data feed would plug in. See `docs/SCRAPER_APPROACH.md`.
+- **Prices in the demo are stored snapshots, not live scrapes.** Seed data (labelled `source = "seed"`, with the actual seed time as `fetched_at`) includes the sample products and prices from the assignment brief, plus common grocery staples. The UI badges every row **SNAPSHOT** (or **LIVE** when a row genuinely came from a collector run) and shows its fetch time.
+- **No anti-bot circumvention is implemented.** From this build environment Blinkit returns a Cloudflare 403 geo-fence and Zepto an AWS WAF challenge. The collectors (`scraper/`) parse the platforms' real payload shapes (Blinkit `PRELOADED_STATE`, Zepto JSON-LD / RSC stream), match listings conservatively, and upsert into `product_prices` — producing genuine `source = "live"` rows, with the platform's own image and product-page URL, when run from an Indian connection (`python -m scraper.pipeline --live milk`). Full evidence and per-platform detail: `docs/DATA_SOURCES.md`.
 - **Payments are simulated.** Checkout records a payment row with a status; no real gateway is integrated. Settlement is demonstrated as a ledger calculation (subtotal − commission = payout), and all figures reconcile to the parent order.
-- **AI usage (Task 4):** built with AI coding assistance. All code is reviewed and explainable by the author; design decisions are documented in `docs/EXPLANATION.md`.
+- **AI usage (Task 4):** built with AI coding assistance. All code is reviewed and explainable by the author; design decisions are documented in `docs/TECHNICAL_EXPLANATION.md`.
 
 ## Repo map
 
 ```
-apps/web/        Next.js frontend
+apps/web/        Next.js frontend (compare, marketplace, vendor + admin panels)
 services/api/    FastAPI backend (app/, tests/)
-scraper/         data-collection pipeline (collectors, matching, fixtures)
+scraper/         data-collection pipeline (collectors, matching, store, fixtures)
 db/              schema.sql + ER diagram
-docs/            architecture, scraper approach, explanation
+docs/            architecture, data sources, technical explanation (Task 5)
 ```
