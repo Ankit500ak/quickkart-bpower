@@ -6,6 +6,8 @@ the live-source price-row fields (image_url / source_url / source='live').
   actually returns, not over every platform.
 """
 
+from decimal import Decimal
+
 from sqlalchemy import select
 
 from app.db.base import SessionLocal
@@ -102,5 +104,47 @@ def test_live_source_row_fields_round_trip(client):
         try:
             row.source, row.image_url, row.source_url = original
             db.commit()
+        finally:
+            db.close()
+
+
+def test_priceless_product_of_approved_vendor_hidden_from_search(client):
+    """An approved vendor's product with NO price rows must not render
+    as an empty comparison card (found live 10 Dec 2026: the pending
+    vendor was approved in the live DB, so its price-less products
+    passed is_public and surfaced with prices=[]). The storefront
+    list already requires a price row; search now matches it."""
+    from app.models.users import Vendor
+
+    db = SessionLocal()
+    try:
+        fresh = db.scalar(select(Vendor).where(Vendor.store_name == "Fresh Farms Daily"))
+        assert fresh is not None and fresh.status == "approved"
+        ghost = Product(
+            name="Priceless Ghost Product",
+            brand="Ghost",
+            vendor_id=fresh.id,
+            quantity_value=Decimal("1"),
+            quantity_unit="pc",
+            is_active=True,
+        )
+        db.add(ghost)
+        db.commit()
+        ghost_id = ghost.id
+    finally:
+        db.close()
+    try:
+        body = _search(client, q="priceless ghost")
+        assert body["count"] == 0, body
+        everything = _search(client)
+        names = {r["name"] for r in everything["results"]}
+        assert "Priceless Ghost Product" not in names
+    finally:
+        db = SessionLocal()
+        try:
+            row = db.get(Product, ghost_id)
+            if row is not None:
+                db.delete(row)
+                db.commit()
         finally:
             db.close()

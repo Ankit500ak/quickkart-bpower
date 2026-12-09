@@ -164,8 +164,12 @@ def compare_search(
         )
 
     results = [build_compare_out(p, platform_filter=platform) for p in products]
-    if platform:
-        results = [r for r in results if r.prices]
+    # A comparison card with zero price rows carries no information —
+    # the storefront list already requires a price row to surface a
+    # product, so search does the same (e.g. an approved vendor's
+    # not-yet-priced product must not render as an empty card). This
+    # was previously applied only when a platform filter was set.
+    results = [r for r in results if r.prices]
     results = _apply_price_range(results, min_price, max_price)
     if sort == "price_asc":
         results.sort(key=lambda r: (r.lowest_price is None, r.lowest_price))
