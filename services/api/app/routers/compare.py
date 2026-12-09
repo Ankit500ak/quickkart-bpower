@@ -2,6 +2,11 @@
 
 Reads `product_prices` (one current row per product per platform) and
 flags the lowest in-stock price per product.
+
+Visibility rule (same gate as the marketplace): a product owned by a
+vendor who is not APPROVED (pending / rejected) is not public yet, so it
+never appears in comparison results. Vendor-less catalog items are
+comparison-only and stay visible.
 """
 
 import uuid
@@ -22,30 +27,45 @@ from ..schemas.catalog import (
 router = APIRouter(prefix="/compare", tags=["compare"])
 
 
+def is_public(product: Product) -> bool:
+    """Comparison visibility: active, and either vendor-less (catalog
+    item) or owned by an approved vendor."""
+    if not product.is_active:
+        return False
+    return product.vendor is None or product.vendor.status == "approved"
+
+
 def build_compare_out(product: Product, platform_filter: str | None = None) -> CompareProductOut:
-    prices = sorted(product.prices, key=lambda p: p.price)
+    # Apply the platform filter FIRST: the summary `lowest_price` and the
+    # is_lowest flags describe the rows actually returned, so filtering to
+    # one platform can never report another platform's price as "lowest".
+    rows = [
+        p
+        for p in product.prices
+        if not platform_filter or p.platform.name.lower() == platform_filter.lower()
+    ]
+    rows.sort(key=lambda p: p.price)
     # Lowest *available* price wins the highlight; out-of-stock rows are
     # shown but never flagged.
-    in_stock_prices = [p.price for p in prices if p.in_stock]
+    in_stock_prices = [p.price for p in rows if p.in_stock]
     lowest = min(in_stock_prices) if in_stock_prices else None
 
-    price_rows: list[PriceOut] = []
-    for p in prices:
-        if platform_filter and p.platform.name.lower() != platform_filter.lower():
-            continue
-        price_rows.append(
-            PriceOut(
-                platform=p.platform.name,
-                platform_is_external=p.platform.is_external,
-                price=p.price,
-                mrp=p.mrp,
-                discount_pct=p.discount_pct,
-                in_stock=p.in_stock,
-                source=p.source,
-                fetched_at=p.fetched_at,
-                is_lowest=bool(p.in_stock and lowest is not None and p.price == lowest),
-            )
+    price_rows: list[PriceOut] = [
+        PriceOut(
+            platform=p.platform.name,
+            platform_is_external=p.platform.is_external,
+            price=p.price,
+            mrp=p.mrp,
+            discount_pct=p.discount_pct,
+            in_stock=p.in_stock,
+            source=p.source,
+            image_url=p.image_url or product.image_url,
+            source_url=p.source_url,
+            fetched_at=p.fetched_at,
+            is_lowest=bool(p.in_stock and lowest is not None and p.price == lowest),
         )
+        for p in rows
+    ]
     return CompareProductOut(
         product_id=product.id,
         name=product.name,
@@ -62,6 +82,7 @@ def _product_query():
     return select(Product).options(
         selectinload(Product.prices).selectinload(ProductPrice.platform),
         selectinload(Product.category),
+        selectinload(Product.vendor),
     )
 
 
@@ -81,7 +102,7 @@ def compare_search(
         stmt = stmt.join(Category, Product.category_id == Category.id).where(
             Category.slug == category
         )
-    products = list(db.scalars(stmt).unique())
+    products = [p for p in db.scalars(stmt).unique() if is_public(p)]
 
     results = [build_compare_out(p, platform_filter=platform) for p in products]
     if platform:
@@ -100,7 +121,7 @@ def compare_search(
 @router.get("/products/{product_id}", response_model=CompareProductOut)
 def compare_product(product_id: uuid.UUID, db: Session = Depends(get_db)):
     product = db.scalar(_product_query().where(Product.id == product_id))
-    if product is None:
+    if product is None or not is_public(product):
         raise not_found("Product not found")
     return build_compare_out(product)
 
@@ -116,7 +137,7 @@ def lowest_board(
         stmt = stmt.join(Category, Product.category_id == Category.id).where(
             Category.slug == category
         )
-    products = list(db.scalars(stmt).unique())
+    products = [p for p in db.scalars(stmt).unique() if is_public(p)]
     results = [build_compare_out(p) for p in products]
     results = [r for r in results if r.lowest_price is not None]
     results.sort(key=lambda r: r.lowest_price)

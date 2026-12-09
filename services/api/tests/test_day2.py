@@ -118,12 +118,21 @@ def test_cart_add_update_remove_and_live_total(client, customer_token):
 
 def test_cart_rejects_pending_vendor_product(client, customer_token):
     # Tomato belongs to the pending vendor and has no QuickKart price.
-    resp = client.get("/api/v1/compare/search", params={"q": "Tomato"})
-    tomato = resp.json()["results"][0]
+    # Its id comes from the DB: since the D-3 fix, pending vendors'
+    # products no longer leak through compare search to supply it.
+    from sqlalchemy import select
+
+    from app.models.catalog import Product
+
+    db = SessionLocal()
+    try:
+        tomato_id = db.scalar(select(Product.id).where(Product.name == "Tomato"))
+    finally:
+        db.close()
     resp = client.post(
         "/api/v1/cart/items",
         headers=_auth(customer_token),
-        json={"product_id": tomato["product_id"], "qty": 1},
+        json={"product_id": str(tomato_id), "qty": 1},
     )
     assert resp.status_code == 400
     assert resp.json()["detail"]["code"] == "product_not_sellable"
