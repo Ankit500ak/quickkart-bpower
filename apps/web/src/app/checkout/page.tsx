@@ -385,7 +385,7 @@ export default function CheckoutPage() {
             ).map(([value, title, note, pill]) => (
               <label
                 key={value}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
                   method === value
                     ? "border-cart bg-cart-soft ring-1 ring-cart dark:bg-emerald-950/30"
                     : "border-neutral-200 hover:border-neutral-300 dark:border-neutral-700"
@@ -396,10 +396,14 @@ export default function CheckoutPage() {
                   name="method"
                   checked={method === value}
                   onChange={() => setMethod(value)}
-                  className="h-4 w-4 accent-cart"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-cart"
                 />
-                <span className="font-medium">{title}</span>
-                <span className="text-sm text-neutral-500">{note}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{title}</span>
+                  <span className="block text-sm text-neutral-500">
+                    {note}
+                  </span>
+                </span>
                 {pill && (
                   <span
                     className={`pill text-white ml-auto ${
