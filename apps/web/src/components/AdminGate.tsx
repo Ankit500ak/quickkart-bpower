@@ -61,12 +61,12 @@ export default function AdminGate({ children }: { children: ReactNode }) {
             Vendor approvals, commission settlements and platform health.
           </p>
         </div>
-        <nav className="flex gap-1">
+        <nav className="no-scrollbar flex w-full min-w-0 gap-1 overflow-x-auto sm:w-auto">
           {TABS.map((t) => (
             <Link
               key={t.href}
               href={t.href}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold whitespace-nowrap ${
                 pathname === t.href
                   ? "bg-cart text-white shadow-sm"
                   : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300"
