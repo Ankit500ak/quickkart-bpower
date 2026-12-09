@@ -11,7 +11,16 @@ run, see app/models/delivery.py).
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Numeric, String, Text, Uuid
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..db.base import Base
@@ -96,6 +105,28 @@ class UserAddress(TimestampMixin, Base):
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="addresses")
+
+
+class Favourite(TimestampMixin, Base):
+    """A customer's saved product (the storefront heart). Server-side
+    so favourites follow the account across devices — the pre-gaps
+    UI kept them in component state and lost them on navigation."""
+
+    __tablename__ = "favourites"
+    __table_args__ = (
+        UniqueConstraint("user_id", "product_id", name="uq_favourites_user_product"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id"), nullable=False, index=True
+    )
+    product_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("products.id"), nullable=False, index=True
+    )
+
+    user: Mapped["User"] = relationship()
+    product: Mapped["Product"] = relationship()
 
 
 class Vendor(TimestampMixin, Base):

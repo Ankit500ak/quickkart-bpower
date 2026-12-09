@@ -21,11 +21,12 @@ from .orders import (
     Refund,
     VendorSubOrder,
 )
-from .users import User, UserAddress, Vendor
+from .users import Favourite, User, UserAddress, Vendor
 
 __all__ = [
     "User",
     "UserAddress",
+    "Favourite",
     "Vendor",
     "Category",
     "Platform",

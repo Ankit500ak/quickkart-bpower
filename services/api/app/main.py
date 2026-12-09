@@ -17,6 +17,7 @@ from .routers import (
     catalog,
     compare,
     delivery,
+    favourites,
     orders,
     payments,
     recommendations,
@@ -89,6 +90,7 @@ def create_app() -> FastAPI:
     app.include_router(payments.router, prefix="/api/v1")
     app.include_router(vendor.router, prefix="/api/v1")
     app.include_router(delivery.router, prefix="/api/v1")
+    app.include_router(favourites.router, prefix="/api/v1")
     app.include_router(admin.router, prefix="/api/v1")
     app.include_router(scraper.router, prefix="/api/v1")
     app.include_router(recommendations.router, prefix="/api/v1")
