@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import GoUpButton from "@/components/GoUpButton";
 import SiteHeader from "@/components/SiteHeader";
 import { AuthProvider } from "@/lib/auth";
 import { CartProvider } from "@/lib/cart";
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 </p>
               </div>
             </footer>
+            <GoUpButton />
           </CartProvider>
         </AuthProvider>
       </body>
