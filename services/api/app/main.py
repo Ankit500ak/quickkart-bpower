@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .core.config import settings
 from .core.errors import ApiError, error_body
 from .routers import admin, auth, cart, catalog, compare, orders, scraper, vendor
 
@@ -26,7 +27,9 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],  # dev/demo only; lock down per-deployment
+        # CORS_ORIGINS env (comma-separated); defaults to "*" for local
+        # dev, production sets the exact frontend origin.
+        allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
