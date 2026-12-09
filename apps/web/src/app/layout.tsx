@@ -51,6 +51,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   scrape. Payments are simulated; no real money moves. See
                   the repo README for the full note.
                 </p>
+                <nav className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs font-medium text-neutral-500">
+                  <a href="/privacy" className="hover:text-cart hover:underline">
+                    Privacy Policy
+                  </a>
+                  <a href="/terms" className="hover:text-cart hover:underline">
+                    Terms of Service
+                  </a>
+                  <a
+                    href="/refund-policy"
+                    className="hover:text-cart hover:underline"
+                  >
+                    Refund Policy
+                  </a>
+                </nav>
               </div>
             </footer>
             <GoUpButton />

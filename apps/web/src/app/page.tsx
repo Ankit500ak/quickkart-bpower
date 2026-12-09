@@ -72,7 +72,8 @@ export default function Home() {
       <p className="mt-12 max-w-3xl text-xs leading-relaxed text-neutral-400">
         Demo accounts (password <code>demo1234</code>):{" "}
         <code>customer@demo.in</code>, <code>vendor@demo.in</code>,{" "}
-        <code>vendor2@demo.in</code>, <code>admin@demo.in</code>. Prices are
+        <code>vendor2@demo.in</code>, <code>rider@demo.in</code> (delivery
+        partner), <code>admin@demo.in</code>. Prices are
         labelled snapshots with fetch times — see the repo README&apos;s
         data honesty note.
       </p>

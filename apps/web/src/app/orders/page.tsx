@@ -1,15 +1,43 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import OrderDetail from "@/components/OrderDetail";
 import { api, type Order } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
+import { useCart } from "@/lib/cart";
 
 export default function OrdersPage() {
   const { user, loading } = useRequireRole();
+  const { applyCart } = useCart();
+  const router = useRouter();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function reorder(order: Order) {
+    setBusyId(order.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await api.reorder(order.id);
+      applyCart(result.cart);
+      const skipped = result.skipped
+        .map((s) => `${s.name} (${s.reason})`)
+        .join(", ");
+      setNotice(
+        `Added ${result.added.length} item(s) to your cart at today's prices.` +
+          (skipped ? ` Skipped: ${skipped}.` : "")
+      );
+      router.push("/cart");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not reorder");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   useEffect(() => {
     if (user?.role === "customer") {
@@ -49,6 +77,7 @@ export default function OrdersPage() {
       {error && (
         <p className="alert-error mt-4">{error}</p>
       )}
+      {notice && <p className="alert-success mt-4">{notice}</p>}
       {orders === null ? (
         <p className="mt-6 text-neutral-500">Loading orders…</p>
       ) : orders.length === 0 ? (
@@ -63,12 +92,21 @@ export default function OrdersPage() {
           {orders.map((o) => (
             <li key={o.id} className="card p-5">
               <OrderDetail order={o} />
-              <Link
-                href={`/orders/${o.id}`}
-                className="mt-3 inline-block text-sm font-medium font-bold text-cart underline"
-              >
-                Open order
-              </Link>
+              <div className="mt-3 flex flex-wrap items-center gap-4">
+                <Link
+                  href={`/orders/${o.id}`}
+                  className="inline-block text-sm font-medium font-bold text-cart underline"
+                >
+                  Open order
+                </Link>
+                <button
+                  onClick={() => reorder(o)}
+                  disabled={busyId === o.id}
+                  className="text-sm font-bold text-cart underline disabled:opacity-60"
+                >
+                  {busyId === o.id ? "Adding…" : "Order again"}
+                </button>
+              </div>
             </li>
           ))}
         </ul>

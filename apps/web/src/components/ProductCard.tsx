@@ -1,11 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AddStepper from "@/components/AddStepper";
 import ProductTile from "@/components/ProductTile";
 import { HeartIcon, StoreIcon } from "@/components/icons";
 import type { Product } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import {
+  favouriteIds,
+  onFavouritesChange,
+  toggleFavourite,
+} from "@/lib/favourites";
 import { inr } from "@/lib/format";
 
 /**
@@ -23,7 +29,40 @@ export default function ProductCard({
    * under the card details when rendered in a recommendations rail). */
   reason?: string;
 }) {
+  const { user } = useAuth();
+  const isCustomer = user?.role === "customer";
   const [liked, setLiked] = useState(false);
+  // For a signed-in customer the heart is the server-side favourites
+  // list (persisted per account); for everyone else it stays a local
+  // visual toggle, as before.
+  useEffect(() => {
+    if (!isCustomer) return;
+    let alive = true;
+    const sync = () => {
+      favouriteIds().then((ids) => {
+        if (alive) setLiked(ids.has(p.id));
+      });
+    };
+    sync();
+    const off = onFavouritesChange(sync);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, [isCustomer, p.id]);
+
+  async function onHeart() {
+    if (!isCustomer) {
+      setLiked((v) => !v);
+      return;
+    }
+    try {
+      setLiked(await toggleFavourite(p.id, liked));
+    } catch {
+      /* the API rejected it — leave the heart as it was */
+    }
+  }
+
   const out = !p.in_stock;
   const discount =
     p.mrp && p.price && Number(p.mrp) > Number(p.price)
@@ -60,7 +99,7 @@ export default function ProductCard({
         )}
         <button
           type="button"
-          onClick={() => setLiked((v) => !v)}
+          onClick={onHeart}
           aria-pressed={liked}
           aria-label={liked ? "Remove from wishlist" : "Add to wishlist"}
           className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-md transition hover:scale-105 dark:bg-neutral-900"

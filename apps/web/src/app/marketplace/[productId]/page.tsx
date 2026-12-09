@@ -6,12 +6,13 @@ import { useEffect, useState } from "react";
 import AddToCartButton from "@/components/AddToCartButton";
 import PriceRows from "@/components/PriceRows";
 import ProductTile from "@/components/ProductTile";
-import { api, type ProductDetail } from "@/lib/api";
-import { inr } from "@/lib/format";
+import { api, type PriceHistoryRow, type ProductDetail } from "@/lib/api";
+import { inr, timeAgo } from "@/lib/format";
 
 export default function MarketplaceDetailPage() {
   const params = useParams<{ productId: string }>();
   const [product, setProduct] = useState<ProductDetail | null>(null);
+  const [history, setHistory] = useState<PriceHistoryRow[] | null>(null);
   const [qty, setQty] = useState(1);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,6 +21,10 @@ export default function MarketplaceDetailPage() {
       .productDetail(params.productId)
       .then(setProduct)
       .catch((e: Error) => setError(e.message));
+    api
+      .priceHistory(params.productId)
+      .then(setHistory)
+      .catch(() => setHistory([]));
   }, [params.productId]);
 
   if (error) {
@@ -119,6 +124,42 @@ export default function MarketplaceDetailPage() {
         >
           Open the full comparison
         </Link>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-xl font-semibold">Price history</h2>
+        <p className="mt-1 text-sm text-neutral-500">
+          Every price this listing has carried on QuickKart — changes
+          are recorded, never overwritten.
+        </p>
+        <div className="card mt-3 p-5">
+          {history === null ? (
+            <p className="text-sm text-neutral-500">Loading history…</p>
+          ) : history.length === 0 ? (
+            <p className="text-sm text-neutral-500">
+              No price changes recorded yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-neutral-100 text-sm dark:divide-neutral-800">
+              {history.map((h, i) => (
+                <li
+                  key={`${h.changed_at}-${i}`}
+                  className="flex flex-wrap items-baseline justify-between gap-2 py-2"
+                >
+                  <span className="font-semibold">{inr(h.price)}</span>
+                  {h.mrp && (
+                    <span className="text-neutral-400 line-through">
+                      {inr(h.mrp)}
+                    </span>
+                  )}
+                  <span className="ml-auto text-xs text-neutral-400">
+                    {h.source} · {timeAgo(h.changed_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
     </main>
   );

@@ -172,9 +172,30 @@ export default function CartPage() {
                   {new Set(cart.items.map((i) => i.vendor_store)).size}
                 </dd>
               </div>
+              <div className="flex justify-between">
+                <dt className="text-neutral-500">Items total</dt>
+                <dd className="font-medium">{inr(cart.total)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-neutral-500">Delivery fee</dt>
+                <dd className="font-medium">
+                  {Number(cart.delivery_fee) > 0 ? (
+                    inr(cart.delivery_fee)
+                  ) : (
+                    <span className="font-semibold text-cart-deep dark:text-emerald-400">
+                      FREE
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {Number(cart.delivery_fee) > 0 && (
+                <p className="text-xs text-neutral-400">
+                  Free delivery on orders of ₹149 or more.
+                </p>
+              )}
               <div className="flex justify-between border-t border-neutral-100 pt-3 text-base dark:border-neutral-800">
-                <dt className="font-semibold">Total</dt>
-                <dd className="font-bold">{inr(cart.total)}</dd>
+                <dt className="font-semibold">To pay</dt>
+                <dd className="font-bold">{inr(cart.payable_total)}</dd>
               </div>
             </dl>
             <p className="mt-2 text-xs text-neutral-400">

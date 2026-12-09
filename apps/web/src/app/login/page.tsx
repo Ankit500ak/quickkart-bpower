@@ -63,7 +63,8 @@ function LoginForm() {
         <h1 className="text-2xl font-extrabold tracking-tight">Log in</h1>
         <p className="mt-2 text-sm text-neutral-500">
           Demo accounts use the password <code>demo1234</code> — e.g.{" "}
-          <code>customer@demo.in</code>, <code>vendor@demo.in</code> or{" "}
+          <code>customer@demo.in</code>, <code>vendor@demo.in</code>,{" "}
+          <code>rider@demo.in</code> (delivery partner) or{" "}
           <code>admin@demo.in</code>.
         </p>
         <form onSubmit={onSubmit} className="mt-6 space-y-4">

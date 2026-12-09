@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckIcon } from "@/components/icons";
 import PaymentPanel from "@/components/PaymentPanel";
-import { api, type Cart, type Order } from "@/lib/api";
+import {
+  api,
+  type AddressBookEntry,
+  type Cart,
+  type Order,
+} from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
 import { inr } from "@/lib/format";
@@ -48,10 +53,24 @@ export default function CheckoutPage() {
 
   const dirtyRef = useRef(false);
   const [prefilled, setPrefilled] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<AddressBookEntry[]>([]);
+  // Which saved address to deliver to; "new" = the inline form below.
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("new");
 
   useEffect(() => {
     if (user?.role === "customer") {
-      api.getCart().then(setCart).catch(() => setCart({ items: [], total: 0 }));
+      api
+        .getCart()
+        .then(setCart)
+        .catch(() => setCart({ items: [], total: 0, delivery_fee: 0, payable_total: 0 }));
+      api
+        .addresses()
+        .then((rows) => {
+          setSavedAddresses(rows);
+          const def = rows.find((r) => r.is_default) ?? rows[0];
+          if (def) setSelectedAddressId(def.id);
+        })
+        .catch(() => {});
       // Prefill: the account's saved details (from the last completed
       // checkout) win; the local draft is the fallback.
       api
@@ -94,7 +113,13 @@ export default function CheckoutPage() {
     setBusy(true);
     setError(null);
     try {
-      const placed = await api.checkout({ address, payment_method: method });
+      const placed =
+        selectedAddressId !== "new"
+          ? await api.checkout({
+              address_id: selectedAddressId,
+              payment_method: method,
+            })
+          : await api.checkout({ address, payment_method: method });
       setOrder(placed);
       // The server saved these details to the account; mirror them in
       // the local draft too so the form stays prefilled everywhere.
@@ -153,8 +178,28 @@ export default function CheckoutPage() {
                 : "Order placed — payment pending"}
             </h1>
             <p className="mt-1 text-neutral-600 dark:text-neutral-400">
-              Order total <strong>{inr(order.total_amount)}</strong>, split
-              across {order.sub_orders.length} vendor(s):
+              Order total <strong>{inr(order.total_amount)}</strong> (items{" "}
+              {inr(
+                order.sub_orders.reduce((n, s) => n + Number(s.subtotal), 0)
+              )}{" "}
+              + delivery{" "}
+              {Number(order.delivery_fee) > 0
+                ? inr(order.delivery_fee)
+                : "FREE"}
+              ), split across {order.sub_orders.length} vendor(s):
+              {order.estimated_delivery_at && (
+                <>
+                  {" "}
+                  arriving by about{" "}
+                  <strong>
+                    {new Date(order.estimated_delivery_at).toLocaleTimeString(
+                      "en-IN",
+                      { hour: "numeric", minute: "2-digit" }
+                    )}
+                  </strong>
+                  .
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -217,9 +262,13 @@ export default function CheckoutPage() {
       )}
       {cart && cart.items.length > 0 && (
         <p className="mt-2 text-neutral-600 dark:text-neutral-400">
-          {cart.items.reduce((n, i) => n + i.qty, 0)} item(s) · total{" "}
-          <strong>{inr(cart.total)}</strong> (final prices are read at
-          checkout)
+          {cart.items.reduce((n, i) => n + i.qty, 0)} item(s) · items{" "}
+          <strong>{inr(cart.total)}</strong> · delivery{" "}
+          <strong>
+            {Number(cart.delivery_fee) > 0 ? inr(cart.delivery_fee) : "FREE"}
+          </strong>{" "}
+          · to pay <strong>{inr(cart.payable_total)}</strong> (final prices
+          are read at checkout)
         </p>
       )}
 
@@ -232,31 +281,85 @@ export default function CheckoutPage() {
       )}
 
       <form onSubmit={placeOrder} className="card mt-6 space-y-4 p-5 sm:p-6">
-        {(
-          [
-            ["name", "Full name"],
-            ["phone", "Phone"],
-            ["line1", "Address line"],
-            ["city", "City"],
-            ["pincode", "PIN code"],
-          ] as const
-        ).map(([key, label]) => (
-          <div key={key}>
-            <label className="label" htmlFor={key}>
-              {label}
-            </label>
-            <input
-              id={key}
-              required
-              value={address[key]}
-              onChange={(e) => {
-                dirtyRef.current = true;
-                setAddress((a) => ({ ...a, [key]: e.target.value }));
-              }}
-              className={inputCls}
-            />
-          </div>
-        ))}
+        {savedAddresses.length > 0 && (
+          <fieldset>
+            <legend className="label">Deliver to</legend>
+            <div className="space-y-2">
+              {savedAddresses.map((a) => (
+                <label
+                  key={a.id}
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${
+                    selectedAddressId === a.id
+                      ? "border-cart bg-cart-soft ring-1 ring-cart dark:bg-emerald-950/30"
+                      : "border-neutral-200 hover:border-neutral-300 dark:border-neutral-700"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="saved-address"
+                    checked={selectedAddressId === a.id}
+                    onChange={() => setSelectedAddressId(a.id)}
+                    className="mt-0.5 h-4 w-4 accent-cart"
+                  />
+                  <span className="text-sm">
+                    <span className="font-semibold">{a.label}</span>
+                    {a.is_default && (
+                      <span className="pill pill-green ml-2">Default</span>
+                    )}
+                    <span className="mt-0.5 block text-neutral-500">
+                      {a.name}, {a.line1}, {a.city} — {a.pincode} ({a.phone})
+                    </span>
+                  </span>
+                </label>
+              ))}
+              <label
+                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${
+                  selectedAddressId === "new"
+                    ? "border-cart bg-cart-soft ring-1 ring-cart dark:bg-emerald-950/30"
+                    : "border-neutral-200 hover:border-neutral-300 dark:border-neutral-700"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="saved-address"
+                  checked={selectedAddressId === "new"}
+                  onChange={() => setSelectedAddressId("new")}
+                  className="h-4 w-4 accent-cart"
+                />
+                <span className="text-sm font-medium">
+                  Use a new address
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        )}
+
+        {selectedAddressId === "new" &&
+          (
+            [
+              ["name", "Full name"],
+              ["phone", "Phone"],
+              ["line1", "Address line"],
+              ["city", "City"],
+              ["pincode", "PIN code"],
+            ] as const
+          ).map(([key, label]) => (
+            <div key={key}>
+              <label className="label" htmlFor={key}>
+                {label}
+              </label>
+              <input
+                id={key}
+                required
+                value={address[key]}
+                onChange={(e) => {
+                  dirtyRef.current = true;
+                  setAddress((a) => ({ ...a, [key]: e.target.value }));
+                }}
+                className={inputCls}
+              />
+            </div>
+          ))}
 
         <fieldset>
           <legend className="label">Payment method</legend>
