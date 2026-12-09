@@ -143,8 +143,72 @@ def _make_user(db: Session, name: str, email: str, role: str) -> User:
     return user
 
 
+# Delivery partners seeded with the demo data (gap #1). The same
+# addresses must be in app/core/demo.py's DEMO_USER_EMAILS.
+DELIVERY_PARTNERS = [
+    ("Ravi Rider", "rider@demo.in", "9811001101"),
+    ("Sana Rider", "rider2@demo.in", "9811001102"),
+]
+
+# Store addresses used both by the fresh seed and by the backfill
+# for databases seeded before vendor addresses existed (gap #7).
+VENDOR_ADDRESSES = {
+    "Fresh Farms Daily": (
+        "Shop 12, Green Park Market, Sector 45",
+        "Gurugram",
+        "122003",
+        "06AAKCF1234A1Z5",
+        "10012043001234",
+    ),
+    "Daily Needs Store": (
+        "44, Sadar Bazaar Road, Sector 12",
+        "Gurugram",
+        "122001",
+        "06BBNCD5678B2Z6",
+        "10019022009876",
+    ),
+    "Green Basket": (
+        "Plot 7, Sabzi Mandi Lane, Sector 29",
+        "Gurugram",
+        "122002",
+        None,
+        None,
+    ),
+}
+
+
+def _make_partners(db: Session) -> None:
+    for name, email, phone in DELIVERY_PARTNERS:
+        if db.scalar(select(User).where(User.email == email)) is None:
+            user = _make_user(db, name, email, "delivery")
+            user.phone = phone
+
+
+def _backfill_demo_extras(db: Session) -> None:
+    """Idempotent top-up for databases seeded BEFORE the gaps build:
+    adds the delivery partners and fills vendor store addresses /
+    statutory ids that are still empty. Runs inside seed() when the
+    main seed is skipped, so a redeploy of an existing deployment
+    gains the new demo surface without a reseed."""
+    _make_partners(db)
+    for store_name, (line, city, pincode, gstin, fssai) in VENDOR_ADDRESSES.items():
+        vendor = db.scalar(select(Vendor).where(Vendor.store_name == store_name))
+        if vendor is None:
+            continue
+        if vendor.address_line is None:
+            vendor.address_line = line
+            vendor.city = city
+            vendor.pincode = pincode
+        if vendor.gstin is None and gstin:
+            vendor.gstin = gstin
+        if vendor.fssai_licence is None and fssai:
+            vendor.fssai_licence = fssai
+    db.commit()
+
+
 def seed(db: Session) -> dict:
     if db.scalar(select(User).where(User.email == "admin@demo.in")):
+        _backfill_demo_extras(db)
         return {"skipped": True}
 
     now = datetime.now(timezone.utc)
@@ -164,6 +228,7 @@ def seed(db: Session) -> dict:
 
     _make_user(db, "Demo Admin", "admin@demo.in", "admin")
     _make_user(db, "Demo Customer", "customer@demo.in", "customer")
+    _make_partners(db)
 
     vendor_users = {
         "fresh": _make_user(db, "Fresh Farms Owner", "vendor@demo.in", "vendor"),
@@ -257,7 +322,7 @@ def seed(db: Session) -> dict:
     db.commit()
     return {
         "skipped": False,
-        "users": 5,
+        "users": 7,
         "vendors": 3,
         "products": len(PRODUCTS) + len(PENDING_PRODUCTS),
         "prices": price_count,

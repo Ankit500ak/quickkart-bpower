@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.deps import require_role
-from ..core.errors import bad_request, forbidden, not_found
+from ..core.errors import bad_request, conflict, forbidden, not_found
 from ..db.base import get_db
 from ..models.catalog import Category, Inventory, Product, ProductPrice
 from ..models.common import utcnow
@@ -34,6 +34,7 @@ from ..schemas.vendor import (
     VendorSubOrderOut,
     VendorSubOrderStatusIn,
 )
+from ..services.orders import sync_parent_status
 from ..services.pricing import own_platform
 
 router = APIRouter(prefix="/vendor", tags=["vendor"])
@@ -363,6 +364,7 @@ def _load_sub_order(db: Session, sub_order_id: uuid.UUID) -> VendorSubOrder | No
             selectinload(VendorSubOrder.order).selectinload(Order.user),
             selectinload(VendorSubOrder.vendor),
             selectinload(VendorSubOrder.commission),
+            selectinload(VendorSubOrder.delivery),
         )
     )
 
@@ -384,23 +386,10 @@ def _own_sub_order(
 
 
 def _sync_parent_status(db: Session, order: Order) -> None:
-    """Roll the sub-order states up into the parent order's status:
-    all delivered -> delivered, all cancelled -> cancelled, anything in
-    transit -> shipped, anything confirmed -> confirmed, else placed."""
-    subs = list(
-        db.scalars(select(VendorSubOrder).where(VendorSubOrder.order_id == order.id))
-    )
-    statuses = {s.status for s in subs}
-    if statuses == {"delivered"}:
-        order.status = "delivered"
-    elif statuses == {"cancelled"}:
-        order.status = "cancelled"
-    elif statuses & {"shipped", "delivered"}:
-        order.status = "shipped"
-    elif "confirmed" in statuses:
-        order.status = "confirmed"
-    else:
-        order.status = "placed"
+    """Parent-status rollup — the implementation lives in
+    services/orders.py (shared with the delivery + cancellation
+    flows); this alias keeps the panel's call sites unchanged."""
+    sync_parent_status(db, order)
 
 
 @router.get("/orders", response_model=list[VendorSubOrderOut])
@@ -449,6 +438,21 @@ def update_order_status(
             + (f"; allowed: {', '.join(sorted(allowed))}" if allowed else "; it is final"),
             code="invalid_status_transition",
         )
+    if payload.status == "delivered":
+        # When a delivery partner is assigned, the partner's
+        # 'delivered' step is the source of truth (it also confirms
+        # COD cash) — the vendor cannot shortcut it.
+        delivery = sub.delivery
+        if (
+            delivery is not None
+            and delivery.partner_id is not None
+            and delivery.status != "delivered"
+        ):
+            raise conflict(
+                "A delivery partner is handling this order — they "
+                "will mark it delivered when it reaches the customer",
+                code="delivery_partner_assigned",
+            )
     sub.status = payload.status
     _sync_parent_status(db, sub.order)
     db.commit()

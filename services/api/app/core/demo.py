@@ -20,6 +20,8 @@ DEMO_USER_EMAILS = frozenset(
         "vendor@demo.in",
         "vendor2@demo.in",
         "vendor3@demo.in",
+        "rider@demo.in",
+        "rider2@demo.in",
     }
 )
 

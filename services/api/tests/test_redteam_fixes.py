@@ -388,4 +388,5 @@ def test_seed_gate(tmp_path):
         (count,) = conn.execute("SELECT COUNT(*) FROM users").fetchone()
     finally:
         conn.close()
-    assert count == 5
+    # 5 original demo accounts + 2 delivery partners (gaps build).
+    assert count == 7

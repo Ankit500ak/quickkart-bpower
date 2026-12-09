@@ -191,8 +191,38 @@ def place_order(
         )
     )
 
+    # One delivery per sub-order (gap #1) with its placement-time ETA
+    # (gap #10). Local import: services/delivery.py builds on this
+    # module's sync_parent_status, so a top-level import would cycle.
+    from .delivery import create_deliveries_for_order
+
+    create_deliveries_for_order(db, order, is_cod=(payment_method == "cod"))
+
     # Clear the cart (items cascade with the cart row's relationship).
     cart.items.clear()
     db.commit()
     db.refresh(order)
     return order
+
+
+def sync_parent_status(db: Session, order: Order) -> None:
+    """Roll the sub-order states up into the parent order's status:
+    all delivered -> delivered, all cancelled -> cancelled, anything
+    in transit -> shipped, anything confirmed -> confirmed, else
+    placed. Shared by the vendor panel, the delivery flow and the
+    cancellation flow so every writer computes the parent the same
+    way."""
+    subs = list(
+        db.scalars(select(VendorSubOrder).where(VendorSubOrder.order_id == order.id))
+    )
+    statuses = {s.status for s in subs}
+    if statuses == {"delivered"}:
+        order.status = "delivered"
+    elif statuses == {"cancelled"}:
+        order.status = "cancelled"
+    elif statuses & {"shipped", "delivered"}:
+        order.status = "shipped"
+    elif "confirmed" in statuses:
+        order.status = "confirmed"
+    else:
+        order.status = "placed"

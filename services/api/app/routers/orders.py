@@ -18,6 +18,7 @@ from ..core.errors import not_found
 from ..db.base import get_db
 from ..models.orders import Order, OrderItem, VendorSubOrder
 from ..models.users import User, UserCheckoutDetails
+from ..models.delivery import Delivery
 from ..payments.service import latest_payment, pay_order, payment_out, refund_out
 from ..schemas.commerce import (
     CheckoutIn,
@@ -29,6 +30,7 @@ from ..schemas.commerce import (
     PaymentStatusOut,
     SubOrderOut,
 )
+from ..schemas.delivery import DeliveryTrackingOut
 from ..services.orders import place_order
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -60,6 +62,28 @@ def _refunds_out(order: Order) -> list:
     ]
 
 
+def _tracking_out(sub: VendorSubOrder) -> DeliveryTrackingOut | None:
+    delivery = sub.delivery
+    if delivery is None:
+        return None
+    return DeliveryTrackingOut(
+        status=delivery.status,
+        partner_name=delivery.partner.name if delivery.partner else None,
+        eta_minutes=delivery.eta_minutes,
+        estimated_delivery_at=delivery.estimated_delivery_at,
+    )
+
+
+def _order_eta(order: Order):
+    """The order-level promise: the latest of its deliveries' ETAs."""
+    etas = [
+        sub.delivery.estimated_delivery_at
+        for sub in order.sub_orders
+        if sub.delivery is not None
+    ]
+    return max(etas) if etas else None
+
+
 def _order_out(order: Order) -> OrderOut:
     """Full order view INCLUDING platform economics (commission /
     payout). Admin-facing only — the admin router reuses this builder.
@@ -79,6 +103,7 @@ def _order_out(order: Order) -> OrderOut:
                 vendor_payout=sub.vendor_payout,
                 status=sub.status,
                 items=_items_out(sub),
+                delivery=_tracking_out(sub),
             )
         )
     return OrderOut(
@@ -90,6 +115,7 @@ def _order_out(order: Order) -> OrderOut:
         refunded_amount=order.refunded_amount,
         address_snapshot=order.address_snapshot,
         placed_at=order.placed_at,
+        estimated_delivery_at=_order_eta(order),
         sub_orders=sub_orders,
         payments=_payments_out(order),
         refunds=_refunds_out(order),
@@ -108,6 +134,7 @@ def _customer_order_out(order: Order) -> CustomerOrderOut:
         refunded_amount=order.refunded_amount,
         address_snapshot=order.address_snapshot,
         placed_at=order.placed_at,
+        estimated_delivery_at=_order_eta(order),
         sub_orders=[
             CustomerSubOrderOut(
                 id=sub.id,
@@ -116,6 +143,7 @@ def _customer_order_out(order: Order) -> CustomerOrderOut:
                 subtotal=sub.subtotal,
                 status=sub.status,
                 items=_items_out(sub),
+                delivery=_tracking_out(sub),
             )
             for sub in sorted(order.sub_orders, key=lambda s: s.created_at)
         ],
@@ -133,6 +161,9 @@ def _load_order(db: Session, order_id: uuid.UUID) -> Order | None:
             .selectinload(OrderItem.product),
             selectinload(Order.sub_orders).selectinload(VendorSubOrder.vendor),
             selectinload(Order.sub_orders).selectinload(VendorSubOrder.commission),
+            selectinload(Order.sub_orders)
+            .selectinload(VendorSubOrder.delivery)
+            .selectinload(Delivery.partner),
             selectinload(Order.payments),
             selectinload(Order.refunds),
         )

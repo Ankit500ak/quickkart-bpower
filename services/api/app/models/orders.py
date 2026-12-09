@@ -146,6 +146,9 @@ class VendorSubOrder(TimestampMixin, Base):
     commission: Mapped["Commission | None"] = relationship(
         back_populates="sub_order", uselist=False
     )
+    delivery: Mapped["Delivery | None"] = relationship(
+        back_populates="sub_order", uselist=False
+    )
 
 
 class OrderItem(TimestampMixin, Base):

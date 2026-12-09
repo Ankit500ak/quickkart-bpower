@@ -252,10 +252,82 @@ def upgrade_additive_columns() -> None:
                     )
 
 
+# --- Users role widening (delivery partners) --------------------------------
+# The gaps build adds role='delivery' to ck_users_role. Existing
+# databases carry the 3-role CHECK; the wider set is a superset of the
+# old one, so no row can violate it — the upgrade is a pure constraint
+# swap. Guarded like the payments upgrade: a failure logs and the
+# boot continues (partners simply cannot be created until it lands).
+
+_ROLE_CHECK = "role IN ('customer', 'vendor', 'admin', 'delivery')"
+
+
+def _upgrade_users_role_postgres() -> None:
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text("ALTER TABLE users DROP CONSTRAINT IF EXISTS ck_users_role")
+            )
+            conn.execute(
+                text(
+                    f"ALTER TABLE users ADD CONSTRAINT ck_users_role "
+                    f"CHECK ({_ROLE_CHECK})"
+                )
+            )
+    except Exception:
+        logger.exception(
+            "users role upgrade failed; continuing boot without it"
+        )
+
+
+def _upgrade_users_role_sqlite(conn) -> None:
+    row = conn.execute(
+        text("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'")
+    ).scalar()
+    if not row or "'delivery'" in row:
+        return  # fresh table (already widened) or nothing to do
+    from ..models.users import User
+
+    # SQLite cannot alter a CHECK in place — rebuild, preserving
+    # rows. legacy_alter_table keeps other tables' foreign keys
+    # pointing at the name "users" (the new table) instead of
+    # rewriting them to the renamed old table.
+    conn.execute(text("PRAGMA foreign_keys=OFF"))
+    conn.execute(text("PRAGMA legacy_alter_table=ON"))
+    try:
+        conn.execute(text("ALTER TABLE users RENAME TO users_pre_delivery_role"))
+        User.__table__.create(conn)
+        old_cols = {
+            r[1]
+            for r in conn.execute(text("PRAGMA table_info(users_pre_delivery_role)"))
+        }
+        common = [c.name for c in User.__table__.columns if c.name in old_cols]
+        cols = ", ".join(common)
+        conn.execute(
+            text(f"INSERT INTO users ({cols}) SELECT {cols} FROM users_pre_delivery_role")
+        )
+        conn.execute(text("DROP TABLE users_pre_delivery_role"))
+    finally:
+        conn.execute(text("PRAGMA legacy_alter_table=OFF"))
+        conn.execute(text("PRAGMA foreign_keys=ON"))
+
+
+def upgrade_users_role() -> None:
+    """Widen ck_users_role to include 'delivery' on existing DBs."""
+    with engine.begin() as conn:
+        if "users" not in inspect(conn).get_table_names():
+            return
+        if conn.dialect.name == "sqlite":
+            _upgrade_users_role_sqlite(conn)
+    if engine.dialect.name == "postgresql":
+        _upgrade_users_role_postgres()
+
+
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     upgrade_payments_table()
     upgrade_additive_columns()
+    upgrade_users_role()
     tables = sorted(Base.metadata.tables.keys())
     print(f"Created {len(tables)} tables: {', '.join(tables)}")
 

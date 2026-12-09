@@ -12,6 +12,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+# DeliveryTrackingOut is embedded in the order serializers below.
+from .delivery import DeliveryTrackingOut  # noqa: F401
 
 # --- Cart -----------------------------------------------------------------
 
@@ -99,6 +101,7 @@ class SubOrderOut(BaseModel):
     vendor_payout: Decimal
     status: str
     items: list[OrderItemOut]
+    delivery: "DeliveryTrackingOut | None" = None
 
 
 class PaymentOut(BaseModel):
@@ -151,6 +154,8 @@ class OrderOut(BaseModel):
     refunded_amount: Decimal = Decimal("0")
     address_snapshot: dict | None
     placed_at: datetime
+    # The order-level delivery promise: the latest sub-order ETA.
+    estimated_delivery_at: datetime | None = None
     sub_orders: list[SubOrderOut]
     payments: list[PaymentOut]
     refunds: list[RefundOut] = []
@@ -170,6 +175,7 @@ class CustomerSubOrderOut(BaseModel):
     subtotal: Decimal
     status: str
     items: list[OrderItemOut]
+    delivery: "DeliveryTrackingOut | None" = None
 
 
 class CustomerOrderOut(BaseModel):
@@ -181,6 +187,7 @@ class CustomerOrderOut(BaseModel):
     refunded_amount: Decimal = Decimal("0")
     address_snapshot: dict | None
     placed_at: datetime
+    estimated_delivery_at: datetime | None = None
     sub_orders: list[CustomerSubOrderOut]
     payments: list[PaymentOut]
     refunds: list[RefundOut] = []

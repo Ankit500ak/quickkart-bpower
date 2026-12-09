@@ -31,6 +31,7 @@ from ..core.errors import conflict, not_found
 from ..db.base import get_db
 from ..models.catalog import Category, Inventory, Product, ProductPrice
 from ..models.common import utcnow
+from ..models.delivery import Delivery
 from ..models.jobs import PriceFetchJob
 from ..models.orders import Commission, Order, VendorSubOrder
 from ..models.users import User, Vendor
@@ -50,7 +51,15 @@ from ..schemas.admin import (
     SettlementTotalsOut,
     SettlementVendorOut,
 )
+from ..schemas.delivery import (
+    AssignDeliveryIn,
+    CodSummaryRow,
+    DeliveryOut,
+    DeliveryPartnerOut,
+)
+from ..services.delivery import assign_delivery
 from ..services.pricing import own_platform
+from .delivery import _load_delivery, delivery_out
 from .orders import _load_order, _order_out
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -618,3 +627,151 @@ def delete_category(
     db.delete(category)
     db.commit()
     return {"status": "deleted", "category_id": str(category_id)}
+
+
+# --- Management: deliveries (gap #1) ------------------------------------------
+# Admin assigns partners (or reassigns before pickup), watches the
+# whole board, and reconciles COD cash: a partner's pending amount is
+# what they have collected at doors and not yet handed over.
+
+
+def _partner_cod_pending(db: Session, partner_id: uuid.UUID) -> Decimal:
+    return (
+        db.scalar(
+            select(func.coalesce(func.sum(Delivery.cod_amount), 0)).where(
+                Delivery.partner_id == partner_id,
+                Delivery.cod_collected.is_(True),
+                Delivery.cod_remitted_at.is_(None),
+            )
+        )
+        or ZERO
+    )
+
+
+@router.get("/delivery-partners", response_model=list[DeliveryPartnerOut])
+def list_delivery_partners(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    partners = list(
+        db.scalars(
+            select(User).where(User.role == "delivery").order_by(User.name)
+        )
+    )
+    rows = []
+    for partner in partners:
+        active = db.scalar(
+            select(func.count(Delivery.id)).where(
+                Delivery.partner_id == partner.id,
+                Delivery.status.in_(
+                    ("assigned", "picked_up", "out_for_delivery")
+                ),
+            )
+        )
+        rows.append(
+            DeliveryPartnerOut(
+                id=partner.id,
+                name=partner.name,
+                email=partner.email,
+                phone=partner.phone,
+                active_deliveries=active or 0,
+                cod_pending=_partner_cod_pending(db, partner.id),
+            )
+        )
+    return rows
+
+
+@router.get("/deliveries", response_model=list[DeliveryOut])
+def list_deliveries(
+    status_filter: str | None = Query(
+        default=None,
+        alias="status",
+        pattern=(
+            "^(awaiting_assignment|assigned|picked_up|out_for_delivery|"
+            "delivered|cancelled)$"
+        ),
+    ),
+    partner_id: uuid.UUID | None = Query(default=None),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    stmt = select(Delivery).order_by(Delivery.created_at.desc())
+    if status_filter:
+        stmt = stmt.where(Delivery.status == status_filter)
+    if partner_id:
+        stmt = stmt.where(Delivery.partner_id == partner_id)
+    return [delivery_out(_load_delivery(db, d.id)) for d in db.scalars(stmt)]
+
+
+@router.post("/deliveries/{delivery_id}/assign", response_model=DeliveryOut)
+def assign(
+    delivery_id: uuid.UUID,
+    payload: AssignDeliveryIn,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    delivery = _load_delivery(db, delivery_id)
+    if delivery is None:
+        raise not_found("Delivery not found")
+    partner = db.get(User, payload.partner_user_id)
+    if partner is None or partner.role != "delivery" or not partner.is_active:
+        raise not_found("Delivery partner not found")
+    delivery = assign_delivery(db, delivery, partner)
+    return delivery_out(_load_delivery(db, delivery.id))
+
+
+@router.get("/deliveries/cod-summary", response_model=list[CodSummaryRow])
+def cod_summary(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    rows = db.execute(
+        select(
+            Delivery.partner_id,
+            func.count(Delivery.id),
+            func.coalesce(func.sum(Delivery.cod_amount), 0),
+        )
+        .where(
+            Delivery.cod_collected.is_(True),
+            Delivery.cod_remitted_at.is_(None),
+            Delivery.partner_id.is_not(None),
+        )
+        .group_by(Delivery.partner_id)
+    ).all()
+    summary = []
+    for partner_id, count, pending in rows:
+        partner = db.get(User, partner_id)
+        summary.append(
+            CodSummaryRow(
+                partner_id=partner_id,
+                partner_name=partner.name if partner else "Unknown",
+                deliveries=count,
+                cod_pending=pending or ZERO,
+            )
+        )
+    return summary
+
+
+@router.post("/deliveries/{delivery_id}/cod-remit", response_model=DeliveryOut)
+def cod_remit(
+    delivery_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    """Mark one delivery's collected cash as handed over by the
+    partner (removes it from the COD pending figures)."""
+    delivery = _load_delivery(db, delivery_id)
+    if delivery is None:
+        raise not_found("Delivery not found")
+    if not delivery.cod_collected:
+        raise conflict(
+            "No collected cash is recorded for this delivery",
+            code="cod_not_collected",
+        )
+    if delivery.cod_remitted_at is not None:
+        raise conflict(
+            "This delivery's cash was already remitted", code="cod_already_remitted"
+        )
+    delivery.cod_remitted_at = utcnow()
+    db.commit()
+    return delivery_out(_load_delivery(db, delivery.id))

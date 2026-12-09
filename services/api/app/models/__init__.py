@@ -1,6 +1,7 @@
 """Importing this package registers every model on Base.metadata."""
 
 from .catalog import Category, Inventory, Platform, Product, ProductPrice
+from .delivery import Delivery
 from .jobs import PriceFetchJob
 from .orders import (
     Cart,
@@ -30,5 +31,6 @@ __all__ = [
     "Payment",
     "Commission",
     "Refund",
+    "Delivery",
     "PriceFetchJob",
 ]

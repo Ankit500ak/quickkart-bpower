@@ -1,8 +1,11 @@
 """Users and vendor profiles.
 
 One `users` table with a `role` column is the whole RBAC model:
-customer / vendor / admin. A vendor is a user with role='vendor' plus one
-row in `vendors` carrying store details and approval status.
+customer / vendor / admin / delivery. A vendor is a user with
+role='vendor' plus one row in `vendors` carrying store details and
+approval status. A delivery partner is a user with role='delivery'
+(no extra profile row — their state lives on the deliveries they
+run, see app/models/delivery.py).
 """
 
 import uuid
@@ -14,14 +17,17 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from ..db.base import Base
 from .common import TimestampMixin, new_uuid
 
-ROLES = ("customer", "vendor", "admin")
+ROLES = ("customer", "vendor", "admin", "delivery")
 VENDOR_STATUSES = ("pending", "approved", "rejected")
 
 
 class User(TimestampMixin, Base):
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("role IN ('customer', 'vendor', 'admin')", name="ck_users_role"),
+        CheckConstraint(
+            "role IN ('customer', 'vendor', 'admin', 'delivery')",
+            name="ck_users_role",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
