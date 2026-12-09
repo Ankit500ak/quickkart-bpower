@@ -70,3 +70,12 @@ class ProductListResponse(BaseModel):
 
 class ProductDetailOut(ProductOut):
     prices: list[PriceOut] = []
+
+
+class PriceHistoryOut(BaseModel):
+    platform: str
+    price: Decimal
+    mrp: Decimal | None
+    in_stock: bool
+    source: str
+    changed_at: datetime

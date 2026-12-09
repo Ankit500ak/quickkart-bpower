@@ -146,6 +146,9 @@ class ProductPrice(TimestampMixin, Base):
 
     product: Mapped["Product"] = relationship(back_populates="prices")
     platform: Mapped["Platform"] = relationship()
+    history: Mapped[list["ProductPriceHistory"]] = relationship(
+        back_populates="price_row", cascade="all, delete-orphan"
+    )
 
     @property
     def discount_pct(self) -> Decimal | None:
@@ -156,3 +159,38 @@ class ProductPrice(TimestampMixin, Base):
         return ((self.mrp - self.price) / self.mrp * Decimal("100")).quantize(
             Decimal("0.01")
         )
+
+
+class ProductPriceHistory(TimestampMixin, Base):
+    """Append-only price history: every time a product_prices row is
+    created or its price/mrp actually changes, the NEW values are
+    snapshotted here (see services/pricing.record_price_history).
+    `product_prices` stays the single current row the storefront
+    reads; this table is the audit trail the old code threw away by
+    overwriting in place."""
+
+    __tablename__ = "product_price_history"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_uuid)
+    product_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("products.id"), nullable=False, index=True
+    )
+    platform_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("platforms.id"), nullable=False
+    )
+    price_row_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("product_prices.id")
+    )
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    mrp: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    in_stock: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    source: Mapped[str] = mapped_column(String(20), nullable=False)
+    # The vendor/admin user who made the change, when a user made it
+    # (null for seed/scraper writes).
+    changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id")
+    )
+
+    price_row: Mapped["ProductPrice | None"] = relationship(back_populates="history")
+    product: Mapped["Product"] = relationship()
+    platform: Mapped["Platform"] = relationship()

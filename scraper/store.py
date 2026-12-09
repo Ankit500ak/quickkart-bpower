@@ -66,7 +66,8 @@ def upsert_listings(db, platform_name: str, listings: list[RawListing], source: 
             )
         )
         now = datetime.now(timezone.utc)
-        if row is None:
+        is_new = row is None
+        if is_new:
             row = ProductPrice(
                 product_id=product.id,
                 platform_id=platform.id,
@@ -75,6 +76,7 @@ def upsert_listings(db, platform_name: str, listings: list[RawListing], source: 
                 fetched_at=now,
             )
             db.add(row)
+        before = (row.price, row.mrp)
         row.price = Decimal(str(listing.price))
         row.mrp = Decimal(str(listing.mrp)) if listing.mrp is not None else None
         row.in_stock = listing.in_stock
@@ -84,6 +86,13 @@ def upsert_listings(db, platform_name: str, listings: list[RawListing], source: 
         row.source_url = listing.source_url
         row.source = source
         row.fetched_at = now
+        if is_new or (row.price, row.mrp) != before:
+            # Keep the price-change trail: the current row is
+            # overwritten, the history is not (gaps build).
+            from app.services.pricing import record_price_history
+
+            db.flush()
+            record_price_history(db, row)
         matched += 1
     db.flush()
     return len(listings), matched

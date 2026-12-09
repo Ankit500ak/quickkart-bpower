@@ -12,10 +12,17 @@ from ..core.deps import get_optional_user
 from ..core.errors import not_found
 from ..core.search import LIKE_ESCAPE, like_pattern
 from ..db.base import get_db
-from ..models.catalog import Category, Platform, Product, ProductPrice
+from ..models.catalog import (
+    Category,
+    Platform,
+    Product,
+    ProductPrice,
+    ProductPriceHistory,
+)
 from ..models.users import User
 from ..schemas.catalog import (
     CategoryOut,
+    PriceHistoryOut,
     ProductDetailOut,
     ProductListResponse,
     ProductOut,
@@ -159,6 +166,50 @@ def product_detail(
     out = _to_product_out(product)
     compare = build_compare_out(product)
     return ProductDetailOut(**out.model_dump(), prices=compare.prices)
+
+
+@router.get(
+    "/products/{product_id}/price-history", response_model=list[PriceHistoryOut]
+)
+def product_price_history(
+    product_id: uuid.UUID,
+    platform: str | None = Query(
+        default=None, description="Platform name; default: our own platform"
+    ),
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
+):
+    """The product's price trail on one platform, newest first —
+    every price the product has had, not just the current one."""
+    product = db.scalar(
+        select(Product)
+        .where(Product.id == product_id)
+        .options(selectinload(Product.vendor))
+    )
+    if product is None or not _detail_visible(product, current_user):
+        raise not_found("Product not found")
+    stmt = (
+        select(ProductPriceHistory)
+        .join(Platform, ProductPriceHistory.platform_id == Platform.id)
+        .where(ProductPriceHistory.product_id == product_id)
+        .options(selectinload(ProductPriceHistory.platform))
+        .order_by(ProductPriceHistory.created_at.desc())
+    )
+    if platform:
+        stmt = stmt.where(Platform.name.ilike(platform))
+    else:
+        stmt = stmt.where(Platform.is_external.is_(False))
+    return [
+        PriceHistoryOut(
+            platform=row.platform.name,
+            price=row.price,
+            mrp=row.mrp,
+            in_stock=row.in_stock,
+            source=row.source,
+            changed_at=row.created_at,
+        )
+        for row in db.scalars(stmt)
+    ]
 
 
 @router.get("/categories", response_model=list[CategoryOut])

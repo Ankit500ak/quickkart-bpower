@@ -63,7 +63,7 @@ from ..schemas.delivery import (
 )
 from ..services.cancellation import cancel_order as cancel_order_service
 from ..services.delivery import assign_delivery
-from ..services.pricing import own_platform
+from ..services.pricing import own_platform, record_price_history
 from .delivery import _load_delivery, delivery_out
 from .orders import _load_order, _order_out
 
@@ -570,12 +570,16 @@ def update_product(
             )
             db.add(price_row)
             product.prices.append(price_row)
+        before = (price_row.price, price_row.mrp)
         if data.get("price") is not None:
             price_row.price = data["price"]
         if data.get("mrp") is not None:
             price_row.mrp = data["mrp"]
         price_row.source = "vendor"
         price_row.fetched_at = utcnow()
+        if (price_row.price, price_row.mrp) != before:
+            db.flush()
+            record_price_history(db, price_row, changed_by_user_id=admin.id)
 
     if "stock_qty" in data or "low_stock_threshold" in data:
         if product.inventory is None:

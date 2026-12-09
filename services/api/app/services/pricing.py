@@ -64,6 +64,30 @@ def own_platform_price(db: Session, product_id) -> ProductPrice | None:
     )
 
 
+def record_price_history(
+    db: Session, price_row: ProductPrice, *, changed_by_user_id=None
+) -> None:
+    """Snapshot a price row's CURRENT values into the append-only
+    history. Callers invoke this when a row is created and whenever
+    its price/mrp actually changes — the current row keeps being the
+    single source the storefront reads, the history keeps the trail.
+    The row must be flushed first (its id is recorded)."""
+    from ..models.catalog import ProductPriceHistory
+
+    db.add(
+        ProductPriceHistory(
+            product_id=price_row.product_id,
+            platform_id=price_row.platform_id,
+            price_row_id=price_row.id,
+            price=price_row.price,
+            mrp=price_row.mrp,
+            in_stock=price_row.in_stock,
+            source=price_row.source,
+            changed_by_user_id=changed_by_user_id,
+        )
+    )
+
+
 def is_sellable(product: Product) -> bool:
     """A product can be bought only if it is active, belongs to an
     APPROVED vendor, and (checked separately) has an own-platform price.

@@ -36,7 +36,7 @@ from ..schemas.vendor import (
 )
 from ..services.cancellation import cancel_sub_order
 from ..services.orders import sync_parent_status
-from ..services.pricing import own_platform
+from ..services.pricing import own_platform, record_price_history
 
 router = APIRouter(prefix="/vendor", tags=["vendor"])
 
@@ -228,18 +228,19 @@ def create_product(
         )
     )
     platform = own_platform(db)
-    db.add(
-        ProductPrice(
-            product_id=product.id,
-            platform_id=platform.id,
-            price=payload.price,
-            mrp=payload.mrp,
-            in_stock=payload.stock_qty > 0,
-            delivery_eta_minutes=OWN_PLATFORM_ETA_MINUTES,
-            source="vendor",
-            fetched_at=utcnow(),
-        )
+    price_row = ProductPrice(
+        product_id=product.id,
+        platform_id=platform.id,
+        price=payload.price,
+        mrp=payload.mrp,
+        in_stock=payload.stock_qty > 0,
+        delivery_eta_minutes=OWN_PLATFORM_ETA_MINUTES,
+        source="vendor",
+        fetched_at=utcnow(),
     )
+    db.add(price_row)
+    db.flush()
+    record_price_history(db, price_row, changed_by_user_id=current_user.id)
     db.commit()
     return _product_out(db, _own_product(db, vendor, product.id))
 
@@ -288,12 +289,16 @@ def update_product(
             )
             db.add(price_row)
             product.prices.append(price_row)
+        before = (price_row.price, price_row.mrp)
         if data.get("price") is not None:
             price_row.price = data["price"]
         if data.get("mrp") is not None:
             price_row.mrp = data["mrp"]
         price_row.source = "vendor"
         price_row.fetched_at = utcnow()
+        if (price_row.price, price_row.mrp) != before:
+            db.flush()
+            record_price_history(db, price_row, changed_by_user_id=current_user.id)
 
     if "stock_qty" in data or "low_stock_threshold" in data:
         if product.inventory is None:

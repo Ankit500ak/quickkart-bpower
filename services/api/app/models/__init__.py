@@ -1,7 +1,14 @@
 """Importing this package registers every model on Base.metadata."""
 
 from .audit import AdminAuditLog
-from .catalog import Category, Inventory, Platform, Product, ProductPrice
+from .catalog import (
+    Category,
+    Inventory,
+    Platform,
+    Product,
+    ProductPrice,
+    ProductPriceHistory,
+)
 from .delivery import Delivery
 from .jobs import PriceFetchJob
 from .orders import (
@@ -25,6 +32,7 @@ __all__ = [
     "Product",
     "Inventory",
     "ProductPrice",
+    "ProductPriceHistory",
     "Cart",
     "CartItem",
     "Order",

@@ -27,6 +27,7 @@ from ..db.base import SessionLocal
 from ..models.catalog import Category, Inventory, Platform, Product, ProductPrice
 from ..models.jobs import PriceFetchJob
 from ..models.users import User, Vendor
+from ..services.pricing import record_price_history
 
 DEMO_PASSWORD = "demo1234"
 
@@ -278,18 +279,20 @@ def seed(db: Session) -> dict:
         db.flush()
         db.add(Inventory(product_id=product.id, stock_qty=stock))
         for platform_name, (price, mrp, in_stock) in prices.items():
-            db.add(
-                ProductPrice(
-                    product_id=product.id,
-                    platform_id=platforms[platform_name].id,
-                    price=Decimal(price),
-                    mrp=Decimal(mrp),
-                    in_stock=in_stock,
-                    delivery_eta_minutes=PLATFORM_ETA_MINUTES[platform_name],
-                    source="vendor" if platform_name == "QuickKart" else "seed",
-                    fetched_at=now,
-                )
+            price_row = ProductPrice(
+                product_id=product.id,
+                platform_id=platforms[platform_name].id,
+                price=Decimal(price),
+                mrp=Decimal(mrp),
+                in_stock=in_stock,
+                delivery_eta_minutes=PLATFORM_ETA_MINUTES[platform_name],
+                source="vendor" if platform_name == "QuickKart" else "seed",
+                fetched_at=now,
             )
+            db.add(price_row)
+            db.flush()
+            # The seed price is the first entry of the price history.
+            record_price_history(db, price_row)
             price_count += 1
 
     for name, brand, cat_slug, qty, unit, stock in PENDING_PRODUCTS:
