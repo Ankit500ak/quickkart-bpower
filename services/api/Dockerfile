@@ -2,10 +2,15 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
+# Build context is the REPO ROOT (render.yaml dockerContext / compose
+# context) so the image can carry the repo-root scraper package next
+# to the API — POST /scraper/run imports it at runtime; without it the
+# endpoint can only answer 502 scraper_unavailable.
+COPY services/api/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app ./app
+COPY services/api/app ./app
+COPY scraper ./scraper
 
 EXPOSE 8000
 # Boot path: create the schema, run the seed step, then serve.

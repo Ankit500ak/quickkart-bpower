@@ -30,7 +30,7 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./services/api/Dockerfile
-    dockerContext: ./services/api
+    dockerContext: .
     healthCheckPath: /health
     envVars:
       # Render's connection string is a bare postgresql:// URL; the

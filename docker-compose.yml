@@ -16,7 +16,9 @@ services:
       retries: 10
 
   api:
-    build: ./services/api
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
     environment:
       DATABASE_URL: postgresql+psycopg://quickkart:quickkart@postgres:5432/quickkart
       # No secret is baked into this file: pass your own via the shell

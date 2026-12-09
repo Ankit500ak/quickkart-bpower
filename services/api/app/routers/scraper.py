@@ -43,12 +43,27 @@ class ScraperRunIn(BaseModel):
 
 
 def _ensure_scraper_importable() -> None:
-    """The scraper package lives at the repo root, the API under
-    services/api — mirror the sys.path setup scraper/store.py does."""
-    repo_root = Path(__file__).resolve().parents[4]
-    for candidate in (str(repo_root), str(repo_root / "services" / "api")):
-        if candidate not in sys.path:
-            sys.path.insert(0, candidate)
+    """Make the repo-root ``scraper`` package importable, in both
+    layouts this code runs in:
+
+    - repo checkout: ``<root>/scraper`` with the API under
+      ``<root>/services/api``;
+    - API container image: ``/app/scraper`` beside ``/app/app``
+      (services/api/Dockerfile copies the package in — before that,
+      /scraper/run could only answer 502 scraper_unavailable).
+
+    Instead of assuming one fixed parent depth, walk up from this
+    file and add every ancestor that actually contains the package
+    (plus a ``services/api`` sibling when one exists, mirroring what
+    scraper/store.py does for its own imports)."""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "scraper" / "__init__.py").exists():
+            if str(parent) not in sys.path:
+                sys.path.insert(0, str(parent))
+        api_dir = parent / "services" / "api"
+        if (api_dir / "app").exists() and str(api_dir) not in sys.path:
+            sys.path.insert(0, str(api_dir))
 
 
 def _latest_job(db: Session, platform_name: str) -> PriceFetchJob | None:
