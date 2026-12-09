@@ -191,9 +191,27 @@ def test_checkout_splits_and_commission_reconciles(
     fresh = subs["Fresh Farms Daily"]  # 10% commission
     daily = subs["Daily Needs Store"]  # 12% commission
     assert _money(fresh["subtotal"]) == Decimal("500.00")
+    assert _money(daily["subtotal"]) == Decimal("300.00")
+
+    # The CUSTOMER view must not carry the platform economics
+    # (red-team F-02): no commission rate/amount, no vendor payout.
+    for s in subs.values():
+        assert "commission_rate" not in s
+        assert "commission_amount" not in s
+        assert "vendor_payout" not in s
+
+    # The economics live on the ADMIN order detail — reconciliation is
+    # verified there instead.
+    admin_token = _login(client, "admin@demo.in")
+    resp = client.get(
+        f"/api/v1/admin/orders/{order['id']}", headers=_auth(admin_token)
+    )
+    assert resp.status_code == 200, resp.text
+    subs = {s["vendor_store"]: s for s in resp.json()["sub_orders"]}
+    fresh = subs["Fresh Farms Daily"]
+    daily = subs["Daily Needs Store"]
     assert _money(fresh["commission_amount"]) == Decimal("50.00")
     assert _money(fresh["vendor_payout"]) == Decimal("450.00")
-    assert _money(daily["subtotal"]) == Decimal("300.00")
     assert _money(daily["commission_amount"]) == Decimal("36.00")
     assert _money(daily["vendor_payout"]) == Decimal("264.00")
 

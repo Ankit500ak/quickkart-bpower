@@ -109,7 +109,7 @@ def test_vendor_sees_only_own_sub_orders(client, fresh_token, daily_token, mixed
     assert fresh_sub["id"] not in daily_ids
 
 
-def test_vendor_order_detail_carries_customer_and_amounts(
+def test_vendor_order_detail_carries_customer_city_and_amounts(
     client, fresh_token, mixed_order
 ):
     fresh_sub = _sub_for(mixed_order, "Fresh Farms Daily")
@@ -119,7 +119,10 @@ def test_vendor_order_detail_carries_customer_and_amounts(
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["order_id"] == mixed_order["id"]
-    assert body["customer_email"] == "customer@demo.in"
+    # The vendor view masks the customer's email (red-team I-02):
+    # name + delivery city only.
+    assert "customer_email" not in body
+    assert body["customer_city"] == "Jaipur"
     assert body["customer_name"] == "Demo Customer"
     assert body["payment_status"] == "pending"
     assert _money(body["subtotal"]) == Decimal("33.00")
