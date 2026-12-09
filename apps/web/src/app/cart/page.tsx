@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import ProductTile from "@/components/ProductTile";
-import { PackageIcon } from "@/components/icons";
+import { PackageIcon, StoreIcon } from "@/components/icons";
 import { api, type Cart } from "@/lib/api";
 import { useRequireRole } from "@/lib/auth";
 import { useCart } from "@/lib/cart";
@@ -114,8 +114,17 @@ export default function CartPage() {
                       {item.quantity_label}
                     </span>
                   </p>
+                  {item.vendor_store && (
+                    <p className="mt-0.5 flex items-center gap-1 text-sm text-neutral-500">
+                      <StoreIcon className="h-3.5 w-3.5 text-neutral-400" />
+                      Sold by{" "}
+                      <span className="font-medium text-neutral-600 dark:text-neutral-300">
+                        {item.vendor_store}
+                      </span>
+                    </p>
+                  )}
                   <p className="text-sm text-neutral-500">
-                    {item.vendor_store} · {inr(item.unit_price)} each
+                    {inr(item.unit_price)} each
                   </p>
                   <button
                     disabled={busyId === item.id}
