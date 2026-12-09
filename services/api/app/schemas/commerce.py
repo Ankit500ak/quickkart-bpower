@@ -123,6 +123,27 @@ class CancelIn(BaseModel):
     reason: str | None = Field(default=None, max_length=255)
 
 
+class ReorderLineOut(BaseModel):
+    product_id: uuid.UUID
+    name: str
+    qty: int
+
+
+class ReorderSkippedOut(BaseModel):
+    name: str
+    reason: str
+
+
+class ReorderOut(BaseModel):
+    """POST /orders/{id}/reorder result: what landed in the cart and
+    what could not be re-added (discontinued / out of stock), so the
+    UI can say exactly what happened."""
+
+    cart: CartOut
+    added: list[ReorderLineOut]
+    skipped: list[ReorderSkippedOut]
+
+
 class OrderItemOut(BaseModel):
     product_id: uuid.UUID
     name: str

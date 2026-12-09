@@ -19,6 +19,7 @@ from ..db.base import get_db
 from ..models.orders import Order, OrderItem, VendorSubOrder
 from ..models.users import User, UserCheckoutDetails
 from ..models.delivery import Delivery
+from ..models.orders import CartItem
 from ..payments.service import latest_payment, pay_order, payment_out, refund_out
 from ..schemas.commerce import (
     CancelIn,
@@ -29,6 +30,9 @@ from ..schemas.commerce import (
     OrderOut,
     PayIn,
     PaymentStatusOut,
+    ReorderLineOut,
+    ReorderOut,
+    ReorderSkippedOut,
     SubOrderOut,
 )
 from ..schemas.delivery import DeliveryTrackingOut
@@ -307,6 +311,67 @@ def cancel_my_sub_order(
     )
     db.expire_all()
     return _customer_order_out(_load_order(db, order.id))
+
+
+@router.post("/{order_id}/reorder", response_model=ReorderOut)
+def reorder(
+    order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role("customer")),
+):
+    """'Order again': put a past order's items back in the cart at
+    TODAY's prices. Items that are no longer sellable or are out of
+    stock are reported in `skipped` instead of failing the whole
+    reorder; quantities merge with what's already in the cart and
+    are capped at available stock."""
+    from ..services.pricing import is_sellable, own_platform_price
+    from .cart import _cart_out, _get_or_create_cart, _load_product
+
+    order = _own_order(db, order_id, current_user)
+    cart = _get_or_create_cart(db, current_user)
+    in_cart = {item.product_id: item for item in cart.items}
+    added: list[ReorderLineOut] = []
+    skipped: list[ReorderSkippedOut] = []
+
+    for item in sorted(order.items, key=lambda i: i.created_at):
+        product = _load_product(db, item.product_id)
+        name = item.product.name if item.product else "An item"
+        if product is None or not is_sellable(product):
+            skipped.append(
+                ReorderSkippedOut(name=name, reason="No longer sold on QuickKart")
+            )
+            continue
+        if own_platform_price(db, product.id) is None:
+            skipped.append(
+                ReorderSkippedOut(name=name, reason="No longer sold on QuickKart")
+            )
+            continue
+        stock = product.inventory.stock_qty if product.inventory else 0
+        existing = in_cart.get(product.id)
+        already = existing.qty if existing else 0
+        can_add = min(item.qty, stock - already)
+        if can_add <= 0:
+            skipped.append(ReorderSkippedOut(name=name, reason="Out of stock"))
+            continue
+        if existing:
+            existing.qty += can_add
+        else:
+            new_item = CartItem(cart_id=cart.id, product_id=product.id, qty=can_add)
+            db.add(new_item)
+            in_cart[product.id] = new_item
+        added.append(
+            ReorderLineOut(product_id=product.id, name=product.name, qty=can_add)
+        )
+        if can_add < item.qty:
+            skipped.append(
+                ReorderSkippedOut(
+                    name=name,
+                    reason=f"Only {can_add} of {item.qty} available",
+                )
+            )
+    db.commit()
+    db.refresh(cart)
+    return ReorderOut(cart=_cart_out(db, cart), added=added, skipped=skipped)
 
 
 @router.get("", response_model=list[CustomerOrderOut])
