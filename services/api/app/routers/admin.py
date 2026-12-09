@@ -1,4 +1,5 @@
-"""Admin panel API (Task 2): vendor approvals, settlements, overview.
+"""Admin panel API (Task 2): vendor approvals, settlements, overview,
+and platform management — all orders, all products, categories.
 
 Every route is behind require_role("admin") — a customer or vendor token
 gets a real 403 from the API, not just a hidden menu item (REVIEW
@@ -10,32 +11,47 @@ Settlements read the `commissions` ledger written at checkout. Because
 each sub-order has exactly one ledger row and
 gross == commission + payout per row, the per-vendor figures and the
 grand totals reconcile with the orders by construction.
+
+Management routes deliberately bypass the vendor ownership rule (an
+admin may edit or delete ANY vendor's product) but keep every other
+invariant: price/stock writes go through the same own-platform price
+row + inventory pair the vendor panel maintains.
 """
 
+import re
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.deps import require_role
 from ..core.errors import conflict, not_found
 from ..db.base import get_db
-from ..models.catalog import Product
+from ..models.catalog import Category, Inventory, Product, ProductPrice
 from ..models.common import utcnow
 from ..models.jobs import PriceFetchJob
-from ..models.orders import Commission, Order
+from ..models.orders import Commission, Order, VendorSubOrder
 from ..models.users import User, Vendor
 from ..schemas.admin import (
+    AdminCategoryOut,
+    AdminOrderDetailOut,
+    AdminOrderSummaryOut,
     AdminOverviewOut,
+    AdminProductOut,
+    AdminProductUpdate,
     AdminVendorOut,
+    CategoryIn,
+    CategoryUpdate,
     CommissionOut,
     FetchJobOut,
     SettlementsOut,
     SettlementTotalsOut,
     SettlementVendorOut,
 )
+from ..services.pricing import own_platform
+from .orders import _load_order, _order_out
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -299,3 +315,305 @@ def fetch_jobs(
         )
     )
     return [_job_out(j) for j in jobs]
+
+
+# --- Management: orders -------------------------------------------------------
+
+
+@router.get("/orders", response_model=list[AdminOrderSummaryOut])
+def list_orders(
+    status_filter: str | None = Query(
+        default=None,
+        alias="status",
+        pattern="^(placed|confirmed|shipped|delivered|cancelled)$",
+    ),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    stmt = (
+        select(Order)
+        .options(
+            selectinload(Order.user),
+            selectinload(Order.sub_orders).selectinload(VendorSubOrder.vendor),
+        )
+        .order_by(Order.placed_at.desc())
+    )
+    if status_filter:
+        stmt = stmt.where(Order.status == status_filter)
+    orders = db.scalars(stmt).unique()
+    return [
+        AdminOrderSummaryOut(
+            id=o.id,
+            customer_name=o.user.name,
+            customer_email=o.user.email,
+            status=o.status,
+            payment_status=o.payment_status,
+            total_amount=o.total_amount,
+            placed_at=o.placed_at,
+            vendor_stores=sorted({s.vendor.store_name for s in o.sub_orders}),
+            sub_order_count=len(o.sub_orders),
+        )
+        for o in orders
+    ]
+
+
+@router.get("/orders/{order_id}", response_model=AdminOrderDetailOut)
+def get_order(
+    order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    order = _load_order(db, order_id)
+    if order is None:
+        raise not_found("Order not found")
+    detail = AdminOrderDetailOut(
+        **_order_out(order).model_dump(),
+        customer_name=order.user.name,
+        customer_email=order.user.email,
+    )
+    return detail
+
+
+# --- Management: products -----------------------------------------------------
+
+
+def _admin_product_out(db: Session, product: Product) -> AdminProductOut:
+    platform = own_platform(db)
+    own_price = next(
+        (p for p in product.prices if platform and p.platform_id == platform.id),
+        None,
+    )
+    return AdminProductOut(
+        id=product.id,
+        name=product.name,
+        brand=product.brand,
+        image_url=(own_price.image_url if own_price else None) or product.image_url,
+        quantity_label=product.quantity_label,
+        category=product.category.name if product.category else None,
+        category_id=product.category_id,
+        vendor_store=product.vendor.store_name if product.vendor else None,
+        vendor_id=product.vendor_id,
+        price=own_price.price if own_price else None,
+        mrp=own_price.mrp if own_price else None,
+        stock_qty=product.inventory.stock_qty if product.inventory else None,
+        is_active=product.is_active,
+    )
+
+
+def _load_any_product(db: Session, product_id: uuid.UUID) -> Product:
+    product = db.scalar(
+        select(Product)
+        .where(Product.id == product_id)
+        .options(
+            selectinload(Product.prices).selectinload(ProductPrice.platform),
+            selectinload(Product.category),
+            selectinload(Product.inventory),
+            selectinload(Product.vendor),
+        )
+    )
+    if product is None:
+        raise not_found("Product not found")
+    return product
+
+
+@router.get("/products", response_model=list[AdminProductOut])
+def list_products(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    products = db.scalars(
+        select(Product)
+        .options(
+            selectinload(Product.prices).selectinload(ProductPrice.platform),
+            selectinload(Product.category),
+            selectinload(Product.inventory),
+            selectinload(Product.vendor),
+        )
+        .order_by(Product.name)
+    ).unique()
+    return [_admin_product_out(db, p) for p in products]
+
+
+@router.patch("/products/{product_id}", response_model=AdminProductOut)
+def update_product(
+    product_id: uuid.UUID,
+    payload: AdminProductUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    """Admin edit of ANY vendor's product — same write paths as the
+    vendor panel (own-platform price row + inventory), minus the
+    ownership and approval gates."""
+    product = _load_any_product(db, product_id)
+    data = payload.model_dump(exclude_unset=True)
+    if "category_id" in data and data["category_id"] is not None:
+        if db.get(Category, data["category_id"]) is None:
+            raise not_found("Category not found")
+
+    for field in (
+        "name",
+        "brand",
+        "description",
+        "image_url",
+        "category_id",
+        "quantity_value",
+        "quantity_unit",
+        "is_active",
+    ):
+        if field in data:
+            setattr(product, field, data[field])
+
+    if "price" in data or "mrp" in data:
+        platform = own_platform(db)
+        price_row = next(
+            (p for p in product.prices if p.platform_id == platform.id), None
+        )
+        if price_row is None:
+            price_row = ProductPrice(
+                product_id=product.id,
+                platform_id=platform.id,
+                price=data.get("price") or data.get("mrp") or 0,
+                source="vendor",
+            )
+            db.add(price_row)
+            product.prices.append(price_row)
+        if data.get("price") is not None:
+            price_row.price = data["price"]
+        if data.get("mrp") is not None:
+            price_row.mrp = data["mrp"]
+        price_row.source = "vendor"
+        price_row.fetched_at = utcnow()
+
+    if "stock_qty" in data or "low_stock_threshold" in data:
+        if product.inventory is None:
+            product.inventory = Inventory(product_id=product.id, stock_qty=0)
+            db.add(product.inventory)
+        if data.get("stock_qty") is not None:
+            product.inventory.stock_qty = data["stock_qty"]
+            platform = own_platform(db)
+            price_row = next(
+                (p for p in product.prices if p.platform_id == platform.id), None
+            )
+            if price_row is not None:
+                price_row.in_stock = data["stock_qty"] > 0
+        if data.get("low_stock_threshold") is not None:
+            product.inventory.low_stock_threshold = data["low_stock_threshold"]
+
+    db.commit()
+    return _admin_product_out(db, _load_any_product(db, product_id))
+
+
+@router.delete("/products/{product_id}")
+def delete_product(
+    product_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    product = _load_any_product(db, product_id)
+    db.delete(product)
+    db.commit()
+    return {"status": "deleted", "product_id": str(product_id)}
+
+
+# --- Management: categories ---------------------------------------------------
+
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+
+def _slugify(name: str) -> str:
+    return _SLUG_RE.sub("-", name.lower()).strip("-")
+
+
+def _category_out(db: Session, category: Category) -> AdminCategoryOut:
+    product_count = db.scalar(
+        select(func.count(Product.id)).where(Product.category_id == category.id)
+    )
+    return AdminCategoryOut(
+        id=category.id,
+        name=category.name,
+        slug=category.slug,
+        product_count=product_count or 0,
+    )
+
+
+def _check_category_unique(
+    db: Session, name: str, slug: str, exclude_id: uuid.UUID | None = None
+) -> None:
+    stmt = select(Category).where((Category.name == name) | (Category.slug == slug))
+    if exclude_id is not None:
+        stmt = stmt.where(Category.id != exclude_id)
+    if db.scalar(stmt) is not None:
+        raise conflict(
+            "A category with this name or slug already exists",
+            code="category_exists",
+        )
+
+
+@router.get("/categories", response_model=list[AdminCategoryOut])
+def list_categories(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    categories = db.scalars(select(Category).order_by(Category.name))
+    return [_category_out(db, c) for c in categories]
+
+
+@router.post(
+    "/categories",
+    response_model=AdminCategoryOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_category(
+    payload: CategoryIn,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    slug = payload.slug or _slugify(payload.name)
+    _check_category_unique(db, payload.name, slug)
+    category = Category(name=payload.name, slug=slug)
+    db.add(category)
+    db.commit()
+    db.refresh(category)
+    return _category_out(db, category)
+
+
+@router.patch("/categories/{category_id}", response_model=AdminCategoryOut)
+def update_category(
+    category_id: uuid.UUID,
+    payload: CategoryUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    category = db.get(Category, category_id)
+    if category is None:
+        raise not_found("Category not found")
+    data = payload.model_dump(exclude_unset=True)
+    new_name = data.get("name", category.name)
+    new_slug = data.get("slug", category.slug)
+    _check_category_unique(db, new_name, new_slug, exclude_id=category.id)
+    category.name = new_name
+    category.slug = new_slug
+    db.commit()
+    db.refresh(category)
+    return _category_out(db, category)
+
+
+@router.delete("/categories/{category_id}")
+def delete_category(
+    category_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_role("admin")),
+):
+    """Deleting a category detaches its products (category becomes
+    'uncategorised') rather than deleting the products themselves."""
+    category = db.get(Category, category_id)
+    if category is None:
+        raise not_found("Category not found")
+    db.execute(
+        update(Product)
+        .where(Product.category_id == category_id)
+        .values(category_id=None)
+    )
+    db.delete(category)
+    db.commit()
+    return {"status": "deleted", "category_id": str(category_id)}

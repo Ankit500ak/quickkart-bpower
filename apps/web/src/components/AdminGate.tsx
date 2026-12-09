@@ -14,6 +14,9 @@ import { useRequireRole } from "@/lib/auth";
 const TABS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/vendors", label: "Vendor approvals" },
+  { href: "/admin/orders", label: "Orders" },
+  { href: "/admin/products", label: "Products" },
+  { href: "/admin/categories", label: "Categories" },
   { href: "/admin/settlements", label: "Settlements" },
 ];
 

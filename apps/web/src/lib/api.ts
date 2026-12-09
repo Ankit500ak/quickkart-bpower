@@ -290,6 +290,46 @@ export interface Commission {
   settled_at: string | null;
 }
 
+export interface AdminOrderSummary {
+  id: string;
+  customer_name: string;
+  customer_email: string;
+  status: string;
+  payment_status: string;
+  total_amount: Money;
+  placed_at: string;
+  vendor_stores: string[];
+  sub_order_count: number;
+}
+
+export interface AdminOrderDetail extends Order {
+  customer_name: string;
+  customer_email: string;
+}
+
+export interface AdminProduct {
+  id: string;
+  name: string;
+  brand: string | null;
+  image_url: string | null;
+  quantity_label: string;
+  category: string | null;
+  category_id: string | null;
+  vendor_store: string | null;
+  vendor_id: string | null;
+  price: Money | null;
+  mrp: Money | null;
+  stock_qty: number | null;
+  is_active: boolean;
+}
+
+export interface AdminCategory {
+  id: string;
+  name: string;
+  slug: string;
+  product_count: number;
+}
+
 /* ------------------------------ endpoints -------------------------------- */
 
 export interface CompareParams {
@@ -432,4 +472,39 @@ export const api = {
       method: "POST",
     }),
   adminFetchJobs: () => request<FetchJob[]>("/api/v1/admin/fetch-jobs"),
+  adminOrders: (status?: string) =>
+    request<AdminOrderSummary[]>(`/api/v1/admin/orders${qs({ status })}`),
+  adminOrder: (id: string) =>
+    request<AdminOrderDetail>(`/api/v1/admin/orders/${id}`),
+  adminProducts: () => request<AdminProduct[]>("/api/v1/admin/products"),
+  adminUpdateProduct: (id: string, payload: Record<string, unknown>) =>
+    request<AdminProduct>(`/api/v1/admin/products/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteProduct: (id: string) =>
+    request<{ status: string; product_id: string }>(
+      `/api/v1/admin/products/${id}`,
+      { method: "DELETE" }
+    ),
+  adminCategories: () =>
+    request<AdminCategory[]>("/api/v1/admin/categories"),
+  adminCreateCategory: (payload: { name: string; slug?: string }) =>
+    request<AdminCategory>("/api/v1/admin/categories", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  adminUpdateCategory: (
+    id: string,
+    payload: { name?: string; slug?: string }
+  ) =>
+    request<AdminCategory>(`/api/v1/admin/categories/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  adminDeleteCategory: (id: string) =>
+    request<{ status: string; category_id: string }>(
+      `/api/v1/admin/categories/${id}`,
+      { method: "DELETE" }
+    ),
 };

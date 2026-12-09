@@ -1,10 +1,12 @@
-"""Admin panel schemas (Task 2 admin flow + settlements)."""
+"""Admin panel schemas (Task 2 admin flow + settlements + management)."""
 
 import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from .commerce import OrderOut
 
 
 class AdminVendorOut(BaseModel):
@@ -79,3 +81,71 @@ class CommissionOut(BaseModel):
     settled: bool
     settled_at: datetime | None
     created_at: datetime
+
+
+# --- Admin management: orders, products, categories -------------------------
+
+
+class AdminOrderSummaryOut(BaseModel):
+    id: uuid.UUID
+    customer_name: str
+    customer_email: str
+    status: str
+    payment_status: str
+    total_amount: Decimal
+    placed_at: datetime
+    vendor_stores: list[str]
+    sub_order_count: int
+
+
+class AdminOrderDetailOut(OrderOut):
+    customer_name: str
+    customer_email: str
+
+
+class AdminProductOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    brand: str | None
+    image_url: str | None
+    quantity_label: str
+    category: str | None
+    category_id: uuid.UUID | None
+    vendor_store: str | None
+    vendor_id: uuid.UUID | None
+    price: Decimal | None  # own-platform (QuickKart) price
+    mrp: Decimal | None
+    stock_qty: int | None
+    is_active: bool
+
+
+class AdminProductUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    brand: str | None = Field(default=None, max_length=120)
+    description: str | None = None
+    image_url: str | None = Field(default=None, max_length=500)
+    category_id: uuid.UUID | None = None
+    quantity_value: Decimal | None = Field(default=None, gt=0)
+    quantity_unit: str | None = Field(default=None, max_length=10)
+    price: Decimal | None = Field(default=None, gt=0)
+    mrp: Decimal | None = Field(default=None, gt=0)
+    stock_qty: int | None = Field(default=None, ge=0)
+    low_stock_threshold: int | None = Field(default=None, ge=0)
+    is_active: bool | None = None
+
+
+class AdminCategoryOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    product_count: int
+
+
+class CategoryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    slug: str | None = Field(default=None, min_length=1, max_length=140)
+
+
+class CategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    slug: str | None = Field(default=None, min_length=1, max_length=140)
