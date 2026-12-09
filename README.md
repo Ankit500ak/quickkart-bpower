@@ -79,11 +79,13 @@ tunnel demo.
 | Render (manual) | `CORS_ORIGINS` | `https://<your-app>.vercel.app` |
 | Vercel (manual) | `NEXT_PUBLIC_API_URL` | `https://<your-api>.onrender.com` |
 
-Tests: `cd services/api && python -m pytest tests/ -q` — 72 tests
+Tests: `cd services/api && python -m pytest tests/ -q` — 93 tests
 (auth/RBAC, compare correctness incl. price-range filter and delivery
 ETA, order-split + commission math, vendor orders, admin order /
 product / category management, product images, collector transports
-and parsers, pipeline upserts, `/scraper/run`).
+and parsers, pipeline upserts, `/scraper/run`, and the payment layer:
+test-provider success/decline/processing flows, retry-as-new-attempt,
+webhook signature + idempotency, and the demo-only test method gate).
 
 ## Demo accounts (seeded)
 
@@ -101,7 +103,7 @@ One shared password for all demo accounts: **`demo1234`**
 
 - **Prices in the demo are stored snapshots, not live scrapes.** Seed data (labelled `source = "seed"`, with the actual seed time as `fetched_at`) includes the sample products and prices from the assignment brief, plus common grocery staples. The UI badges every row **SNAPSHOT** (or **LIVE** when a row genuinely came from a collector run) and shows its fetch time.
 - **No anti-bot circumvention is implemented.** From this build environment Blinkit returns a Cloudflare 403 geo-fence and Zepto an AWS WAF challenge. The collectors (`scraper/`) parse the platforms' real payload shapes (Blinkit `PRELOADED_STATE`, Zepto JSON-LD / RSC stream), match listings conservatively, and upsert into `product_prices` — producing genuine `source = "live"` rows, with the platform's own image and product-page URL, when run from an Indian connection (`python -m scraper.pipeline --live milk`). Full evidence and per-platform detail: `docs/DATA_SOURCES.md`.
-- **Payments are simulated.** Checkout records a payment row with a status; no real gateway is integrated. Settlement is demonstrated as a ledger calculation (subtotal − commission = payout), and all figures reconcile to the parent order.
+- **Payments run through a Hyperswitch payment layer — in test mode as deployed.** Card/UPI checkout calls a provider layer built on Hyperswitch (Juspay's open-source payment orchestrator): with a Hyperswitch API key configured it makes real sandbox calls to Hyperswitch, which routes to a connector (Razorpay/Stripe/…); as deployed here no key is configured, so the built-in local test provider runs the same flow with deterministic test instruments and every response is labelled `test_mode` — **no real money moves**. A `test` method (instant success) also exists but is gated server-side to the seeded demo accounts only. Full design, status mapping, test instruments and the go-live checklist: `docs/PAYMENTS.md`. Settlement is demonstrated as a ledger calculation (subtotal − commission = payout), and all figures reconcile to the parent order.
 - **AI usage (Task 4):** built with AI coding assistance. All code is reviewed and explainable by the author; design decisions are documented in `docs/TECHNICAL_EXPLANATION.md`.
 
 ## Repo map

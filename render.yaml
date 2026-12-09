@@ -43,3 +43,16 @@ services:
       # frontend is deployed, then redeploy this service.
       - key: CORS_ORIGINS
         value: https://quickkart-web.vercel.app
+      # Hyperswitch payment layer (docs/PAYMENTS.md). sync: false =
+      # Render prompts for the values at blueprint apply / they are
+      # set later in the dashboard; no keys live in this repo. Until
+      # HYPERSWITCH_API_KEY is set, the API runs its built-in local
+      # test provider and labels payments test_mode.
+      - key: HYPERSWITCH_API_KEY
+        sync: false
+      - key: HYPERSWITCH_MERCHANT_ID
+        sync: false
+      - key: HYPERSWITCH_BASE_URL
+        value: https://sandbox.hyperswitch.io
+      - key: HYPERSWITCH_WEBHOOK_SECRET
+        sync: false
