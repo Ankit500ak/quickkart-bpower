@@ -141,7 +141,8 @@ export default function VendorOrdersPage() {
                   </p>
                   <p className="font-semibold">{sub.customer_name}</p>
                   <p className="text-xs text-neutral-400">
-                    {sub.customer_email} · {timeAgo(sub.placed_at)}
+                    {sub.customer_city ? `${sub.customer_city} · ` : ""}
+                    {timeAgo(sub.placed_at)}
                   </p>
                 </div>
                 <div>

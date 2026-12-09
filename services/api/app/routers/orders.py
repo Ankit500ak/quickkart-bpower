@@ -21,6 +21,8 @@ from ..models.users import User, UserCheckoutDetails
 from ..payments.service import latest_payment, pay_order, payment_out
 from ..schemas.commerce import (
     CheckoutIn,
+    CustomerOrderOut,
+    CustomerSubOrderOut,
     OrderItemOut,
     OrderOut,
     PayIn,
@@ -32,20 +34,32 @@ from ..services.orders import place_order
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
+def _items_out(sub: VendorSubOrder) -> list[OrderItemOut]:
+    return [
+        OrderItemOut(
+            product_id=item.product_id,
+            name=item.product.name,
+            quantity_label=item.product.quantity_label,
+            qty=item.qty,
+            unit_price=item.unit_price,
+            line_total=item.line_total,
+        )
+        for item in sub.items
+    ]
+
+
+def _payments_out(order: Order) -> list:
+    return [
+        payment_out(p) for p in sorted(order.payments, key=lambda p: p.created_at)
+    ]
+
+
 def _order_out(order: Order) -> OrderOut:
+    """Full order view INCLUDING platform economics (commission /
+    payout). Admin-facing only — the admin router reuses this builder.
+    Customer endpoints must use _customer_order_out (finding F-02)."""
     sub_orders: list[SubOrderOut] = []
     for sub in sorted(order.sub_orders, key=lambda s: s.created_at):
-        items = [
-            OrderItemOut(
-                product_id=item.product_id,
-                name=item.product.name,
-                quantity_label=item.product.quantity_label,
-                qty=item.qty,
-                unit_price=item.unit_price,
-                line_total=item.line_total,
-            )
-            for item in sub.items
-        ]
         sub_orders.append(
             SubOrderOut(
                 id=sub.id,
@@ -58,7 +72,7 @@ def _order_out(order: Order) -> OrderOut:
                 commission_amount=sub.commission_amount,
                 vendor_payout=sub.vendor_payout,
                 status=sub.status,
-                items=items,
+                items=_items_out(sub),
             )
         )
     return OrderOut(
@@ -69,10 +83,32 @@ def _order_out(order: Order) -> OrderOut:
         address_snapshot=order.address_snapshot,
         placed_at=order.placed_at,
         sub_orders=sub_orders,
-        payments=[
-            payment_out(p)
-            for p in sorted(order.payments, key=lambda p: p.created_at)
+        payments=_payments_out(order),
+    )
+
+
+def _customer_order_out(order: Order) -> CustomerOrderOut:
+    """The customer's own view of their order: no commission rate /
+    amount and no vendor payout (finding F-02)."""
+    return CustomerOrderOut(
+        id=order.id,
+        status=order.status,
+        payment_status=order.payment_status,
+        total_amount=order.total_amount,
+        address_snapshot=order.address_snapshot,
+        placed_at=order.placed_at,
+        sub_orders=[
+            CustomerSubOrderOut(
+                id=sub.id,
+                vendor_id=sub.vendor_id,
+                vendor_store=sub.vendor.store_name,
+                subtotal=sub.subtotal,
+                status=sub.status,
+                items=_items_out(sub),
+            )
+            for sub in sorted(order.sub_orders, key=lambda s: s.created_at)
         ],
+        payments=_payments_out(order),
     )
 
 
@@ -98,7 +134,7 @@ def _own_order(db: Session, order_id: uuid.UUID, user: User) -> Order:
     return order
 
 
-@router.post("", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=CustomerOrderOut, status_code=status.HTTP_201_CREATED)
 def checkout(
     payload: CheckoutIn,
     db: Session = Depends(get_db),
@@ -117,10 +153,10 @@ def checkout(
     details.city = payload.address.city
     details.pincode = payload.address.pincode
     db.commit()
-    return _order_out(_load_order(db, order.id))
+    return _customer_order_out(_load_order(db, order.id))
 
 
-@router.post("/{order_id}/pay", response_model=OrderOut)
+@router.post("/{order_id}/pay", response_model=CustomerOrderOut)
 def confirm_payment(
     order_id: uuid.UUID,
     payload: PayIn | None = None,
@@ -137,7 +173,7 @@ def confirm_payment(
     """
     order = _own_order(db, order_id, current_user)
     pay_order(db, order, current_user, payload or PayIn())
-    return _order_out(_load_order(db, order.id))
+    return _customer_order_out(_load_order(db, order.id))
 
 
 @router.get("/{order_id}/payment", response_model=PaymentStatusOut)
@@ -156,7 +192,7 @@ def payment_status(
     )
 
 
-@router.get("", response_model=list[OrderOut])
+@router.get("", response_model=list[CustomerOrderOut])
 def list_orders(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("customer")),
@@ -166,13 +202,13 @@ def list_orders(
         .where(Order.user_id == current_user.id)
         .order_by(Order.placed_at.desc())
     ).unique()
-    return [_order_out(_load_order(db, o.id)) for o in orders]
+    return [_customer_order_out(_load_order(db, o.id)) for o in orders]
 
 
-@router.get("/{order_id}", response_model=OrderOut)
+@router.get("/{order_id}", response_model=CustomerOrderOut)
 def get_order(
     order_id: uuid.UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_role("customer")),
 ):
-    return _order_out(_own_order(db, order_id, current_user))
+    return _customer_order_out(_own_order(db, order_id, current_user))

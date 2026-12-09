@@ -131,3 +131,30 @@ class OrderOut(BaseModel):
     placed_at: datetime
     sub_orders: list[SubOrderOut]
     payments: list[PaymentOut]
+
+
+# --- Customer-facing order view --------------------------------------------
+# Same order, WITHOUT the platform economics: commission rate/amount and
+# vendor payout are business-confidential (red-team finding F-02) and are
+# only exposed on the vendor/admin serializers, never to the customer who
+# placed the order.
+
+
+class CustomerSubOrderOut(BaseModel):
+    id: uuid.UUID
+    vendor_id: uuid.UUID
+    vendor_store: str
+    subtotal: Decimal
+    status: str
+    items: list[OrderItemOut]
+
+
+class CustomerOrderOut(BaseModel):
+    id: uuid.UUID
+    status: str
+    payment_status: str
+    total_amount: Decimal
+    address_snapshot: dict | None
+    placed_at: datetime
+    sub_orders: list[CustomerSubOrderOut]
+    payments: list[PaymentOut]

@@ -77,13 +77,17 @@ export default function OrderDetail({ order }: { order: Order }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 flex flex-wrap justify-between gap-2 border-t border-neutral-200/70 pt-2 text-xs text-neutral-400 dark:border-neutral-700/60">
-              <span>
-                commission {Number(s.commission_rate)}% ={" "}
-                {inr(s.commission_amount)}
-              </span>
-              <span>vendor payout {inr(s.vendor_payout)}</span>
-            </p>
+            {s.commission_rate !== undefined &&
+              s.commission_amount !== undefined &&
+              s.vendor_payout !== undefined && (
+                <p className="mt-2 flex flex-wrap justify-between gap-2 border-t border-neutral-200/70 pt-2 text-xs text-neutral-400 dark:border-neutral-700/60">
+                  <span>
+                    commission {Number(s.commission_rate)}% ={" "}
+                    {inr(s.commission_amount)}
+                  </span>
+                  <span>vendor payout {inr(s.vendor_payout)}</span>
+                </p>
+              )}
           </li>
         ))}
       </ul>

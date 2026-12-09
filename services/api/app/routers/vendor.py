@@ -302,7 +302,7 @@ def _sub_order_out(sub: VendorSubOrder) -> VendorSubOrderOut:
         id=sub.id,
         order_id=order.id,
         customer_name=customer.name,
-        customer_email=customer.email,
+        customer_city=(order.address_snapshot or {}).get("city"),
         placed_at=order.placed_at,
         payment_status=order.payment_status,
         status=sub.status,

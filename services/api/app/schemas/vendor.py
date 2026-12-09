@@ -75,7 +75,10 @@ class VendorSubOrderOut(BaseModel):
     id: uuid.UUID  # vendor_sub_orders.id
     order_id: uuid.UUID  # parent order
     customer_name: str
-    customer_email: str
+    # Delivery city only — the customer's email is NOT exposed to
+    # vendors (red-team finding I-02); name + city is what fulfilment
+    # actually needs.
+    customer_city: str | None
     placed_at: datetime
     payment_status: str  # parent order's payment status
     status: str  # this sub-order's fulfilment status

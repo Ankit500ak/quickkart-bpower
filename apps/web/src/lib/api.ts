@@ -176,9 +176,12 @@ export interface SubOrder {
   vendor_id: string;
   vendor_store: string;
   subtotal: Money;
-  commission_rate: Money;
-  commission_amount: Money;
-  vendor_payout: Money;
+  // Platform economics — present only on the ADMIN order view. The
+  // customer order API no longer returns these fields (red-team F-02),
+  // so they are optional and the UI renders them only when present.
+  commission_rate?: Money;
+  commission_amount?: Money;
+  vendor_payout?: Money;
   status: string;
   items: OrderItem[];
 }
@@ -245,7 +248,7 @@ export interface VendorSubOrder {
   id: string;
   order_id: string;
   customer_name: string;
-  customer_email: string;
+  customer_city: string | null;
   placed_at: string;
   payment_status: string;
   status: string;
