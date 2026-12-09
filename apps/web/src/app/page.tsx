@@ -47,8 +47,8 @@ export default function Home() {
       <section className="mt-12">
         <h2 className="section-title">Shop by category</h2>
         <p className="section-sub">
-          Dairy, staples, produce and more — tap a category to shop it in
-          the marketplace.
+          Dairy &amp; eggs, fruits &amp; vegetables, atta, masala, snacks
+          and more — tap a category to shop it in the marketplace.
         </p>
         <div className="mt-5">
           <CategoryRail linkBase="/marketplace" />
