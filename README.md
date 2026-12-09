@@ -2,8 +2,8 @@
 
 One platform that is **both** a quick-commerce price-comparison engine (Blinkit / Zepto / our own marketplace) **and** a multi-vendor marketplace, sharing a single catalog, one FastAPI backend, and one PostgreSQL database.
 
-- **Task 1 — Price comparison:** search a grocery product and see per-platform prices, discounts, stock and last-updated time, with the lowest in-stock price highlighted. Every price row is badged **LIVE** or **SNAPSHOT** with a source link (see the data-honesty note below).
-- **Task 2 — Marketplace:** customers buy from multiple vendors in one cart; checkout splits the order per vendor and computes commission and payouts. An **admin panel** (`/admin`) handles vendor approvals and commission settlements.
+- **Task 1 — Price comparison:** search a grocery product and see per-platform prices, discounts, stock, delivery ETA and last-updated time, with the lowest in-stock price highlighted and a min/max price filter. Every price row is badged **LIVE** or **SNAPSHOT** with a source link (see the data-honesty note below), and every product renders a real illustration.
+- **Task 2 — Marketplace:** customers buy from multiple vendors in one cart; checkout splits the order per vendor and computes commission and payouts. Vendors see and fulfil their own orders (`/vendor/orders`); an **admin panel** (`/admin`) handles vendor approvals, commission settlements, all orders, and product/category management.
 - **Task 3 — Backend & DB:** FastAPI + SQLAlchemy 2.0 + PostgreSQL, 15 tables, JWT auth with server-side role enforcement (real 403s, vendor ownership checks, approval gate).
 - **Task 4 — Process:** incremental git history, `.env.example`, this README.
 - **Task 5 — Explanation:** see `docs/TECHNICAL_EXPLANATION.md`.
@@ -16,12 +16,12 @@ One platform that is **both** a quick-commerce price-comparison engine (Blinkit 
 | Backend | FastAPI, SQLAlchemy 2.0, Pydantic |
 | Database | PostgreSQL 16 (SQLite fallback for quick local dev) |
 | Auth | JWT (role claim), bcrypt password hashing |
-| Data pipeline | Python collectors behind a provider interface (`scraper/`) |
+| Data pipeline | Python collectors behind a provider interface (`scraper/`): `requests` fetcher with pagination, structured-payload parsers, BeautifulSoup fallback; refresh trigger `POST /api/v1/scraper/run` |
 
 ## Run locally
 
 ```bash
-docker compose up --build        # Postgres + API (auto-migrates + seeds) + web
+docker compose up --build        # Postgres + API (creates schema from models + seeds; no migration framework) + web
 # API:  http://localhost:8000/docs
 # Web:  http://localhost:3000
 ```
@@ -41,9 +41,11 @@ npm install
 npm run dev                      # web on :3000 (NEXT_PUBLIC_API_URL defaults to localhost:8000)
 ```
 
-Tests: `cd services/api && python -m pytest tests/ -q` — 43 tests
-(auth/RBAC, compare correctness, order-split + commission math, admin
-panel, collector parsers, pipeline upserts).
+Tests: `cd services/api && python -m pytest tests/ -q` — 72 tests
+(auth/RBAC, compare correctness incl. price-range filter and delivery
+ETA, order-split + commission math, vendor orders, admin order /
+product / category management, product images, collector transports
+and parsers, pipeline upserts, `/scraper/run`).
 
 ## Demo accounts (seeded)
 

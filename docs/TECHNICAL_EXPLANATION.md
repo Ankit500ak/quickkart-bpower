@@ -22,10 +22,12 @@ The design decisions that matter:
   current price row per (product, platform)** with
   `UNIQUE(product_id, platform_id)`. A price is a *fact about a
   platform at a time*, so it carries `price`, `mrp`, `in_stock`,
-  `image_url`, `source_url`, `source` and `fetched_at` — everything
-  the UI needs to show *and* to label honestly. Price history would be
-  a separate append-only table; the current-row table keeps the
-  compare query a simple join.
+  `delivery_eta_minutes` (the brief treats delivery time as part of
+  the "price" in quick commerce, so the platform's promise is shown
+  next to it), `image_url`, `source_url`, `source` and `fetched_at` —
+  everything the UI needs to show *and* to label honestly. Price
+  history would be a separate append-only table; the current-row
+  table keeps the compare query a simple join.
 - **The marketplace is a platform too.** `platforms` has a row for
   QuickKart itself (`is_external = false`), and a vendor product's
   selling price is a `product_prices` row on that platform with
@@ -102,7 +104,13 @@ delivery orders are rejected by the pay endpoint with
 
 Design: `scraper/` collectors behind a small contract —
 `fetch(query) → list[RawListing]`, with rate limiting, retry/backoff
-and caching in `BaseCollector`. Two real payload shapes are parsed:
+and caching in `BaseCollector`. Transports are layered: a
+`requests`-based fetcher (`HttpFetcher`) for JSON APIs and plain page
+GETs — with next-page cursor pagination for search APIs — then a
+headless-browser path for rendered pages, and a BeautifulSoup
+fallback (schema.org microdata + DOM JSON-LD) when a page carries
+products in markup instead of payloads. Two real payload shapes are
+parsed:
 
 - **Blinkit** server-renders its catalog into the page as
   `window.grofers.PRELOADED_STATE`; the parser brace-matches the object
@@ -173,9 +181,10 @@ applied — filtering to Zepto must not leave a "lowest" flag (or a
 
 ## 6. What would be built next
 
-1. Scheduled collector runs (the pipeline is already CLI-shaped for
-   cron) from an India-region worker, plus the review-queue UI for
-   0.75–0.90 matches.
+1. Scheduled collector runs from an India-region worker — the
+   trigger already exists (`POST /api/v1/scraper/run`, admin-only;
+   cron wiring in `docs/DATA_SOURCES.md`) — plus the review-queue UI
+   for 0.75–0.90 matches.
 2. Price-history table + "price dropped" signals on the compare page.
 3. A real payment gateway behind the existing `payments` boundary and
    payout settlement via the vendor's `bank_ref`.
