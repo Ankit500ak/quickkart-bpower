@@ -111,7 +111,12 @@ def render(slug: str, brand: str, name: str, qty: str, shape: str, body: str, ba
     brand_e = html.escape(brand)
     name_e = html.escape(name)
     caption = name_e if qty == "category" else f"{name_e} · {html.escape(qty)}"
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="{brand_e} {name_e}">
+    # Category tiles are shown small (home rail): crop the viewBox to
+    # the artwork itself — the full poster (with its baked-in caption)
+    # shrinks to an unreadable thumbnail there. Product posters keep
+    # the full frame; their captions are part of the packshot look.
+    view_box = "115 55 170 150" if qty == "category" else "0 0 400 300"
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view_box}" role="img" aria-label="{brand_e} {name_e}">
   <rect width="400" height="300" fill="#f6f7f4"/>
   <ellipse cx="200" cy="226" rx="92" ry="10" fill="#00000014"/>
   <g transform="translate(200 128) scale(0.8) translate(-200 -150)">

@@ -22,7 +22,7 @@ export default function HomeMarket() {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="section-title">Shop the marketplace</h2>
-          <p className="mt-1 text-sm text-neutral-500">
+          <p className="section-sub">
             Sold by local vendors on QuickKart — one checkout can span
             several vendors and splits per vendor automatically.
           </p>

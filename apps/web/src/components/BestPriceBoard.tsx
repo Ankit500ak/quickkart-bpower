@@ -34,7 +34,7 @@ export default function BestPriceBoard({ limit = 6 }: { limit?: number }) {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="section-title">Best deals right now</h2>
-          <p className="mt-1 text-sm text-neutral-500">
+          <p className="section-sub">
             Lowest available price per product across Blinkit, Zepto and
             QuickKart — snapshot data, fetch times on each product page.
           </p>

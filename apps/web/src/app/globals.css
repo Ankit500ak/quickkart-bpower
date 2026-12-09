@@ -109,6 +109,13 @@ body {
       sm:text-2xl dark:text-neutral-50;
   }
 
+  /* Subtitle that sits under every .section-title — one rhythm for
+     all storefront section headers. */
+  .section-sub {
+    @apply mt-1 text-sm leading-relaxed text-neutral-500
+      dark:text-neutral-400;
+  }
+
   .btn-outline {
     @apply inline-flex items-center justify-center gap-2 rounded-lg border
       border-neutral-300 bg-white px-4 py-2 text-sm font-medium
