@@ -83,6 +83,7 @@ def _cart_out(db: Session, cart: Cart) -> CartOut:
                 brand=product.brand,
                 image_url=product.image_url,
                 quantity_label=product.quantity_label,
+                vendor_id=product.vendor_id,
                 vendor_store=product.vendor.store_name if product.vendor else None,
                 unit_price=unit_price,
                 qty=item.qty,

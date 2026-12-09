@@ -32,6 +32,7 @@ class CartItemOut(BaseModel):
     brand: str | None
     image_url: str | None
     quantity_label: str
+    vendor_id: uuid.UUID | None
     vendor_store: str | None
     unit_price: Decimal
     qty: int
