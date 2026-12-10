@@ -200,7 +200,10 @@ def test_double_cancel_is_refused(client):
     assert second.status_code == 409, second.text
 
 
-def test_cod_cancel_creates_pending_manual_refund(client):
+def test_cod_cancel_before_collection_creates_no_refund(client):
+    # Final deep-dive R2-03: a COD order cancelled before any partner
+    # collected cash owes NO refund — the business never received the
+    # money, so even a pending_manual row would be a phantom payout.
     token = _fresh_customer(client)
     _add(client, token, "Amul Taaza")
     order = _place(client, token, method="cod")
@@ -209,11 +212,7 @@ def test_cod_cancel_creates_pending_manual_refund(client):
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert len(body["refunds"]) == 1
-    assert body["refunds"][0]["status"] == "pending_manual"
-    assert body["refunds"][0]["provider"] == "cod"
-    assert _money(body["refunds"][0]["amount"]) == _money(order["total_amount"])
-    # No online money moved, so refunded_amount stays zero.
+    assert body["refunds"] == []
     assert _money(body["refunded_amount"]) == Decimal("0")
 
 

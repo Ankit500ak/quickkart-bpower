@@ -110,6 +110,13 @@ def assign_delivery(db: Session, delivery: Delivery, partner: User) -> Delivery:
 
 def accept_delivery(db: Session, delivery: Delivery, partner: User) -> Delivery:
     """Partner self-assignment from the unassigned pool."""
+    # Lock the row before the availability check so two partners
+    # accepting in the same instant cannot both pass it (the second
+    # waits, re-reads, and gets the 409). No-op on SQLite.
+    db.scalar(
+        select(Delivery).where(Delivery.id == delivery.id).with_for_update()
+    )
+    db.refresh(delivery)
     if delivery.status != "awaiting_assignment" or delivery.partner_id is not None:
         raise conflict(
             "This delivery is no longer available to accept",

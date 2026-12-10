@@ -34,7 +34,7 @@ Reconciliation after any cancellation:
 
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ..core.errors import conflict
@@ -52,13 +52,22 @@ CANCELLABLE_STATUSES = ("placed", "confirmed")
 
 def _restore_stock(db: Session, sub: VendorSubOrder) -> None:
     for item in sub.items:
+        # Atomic increment, not read-modify-write: parallel cancels of
+        # DIFFERENT orders sharing one product otherwise lose updates
+        # (final deep-dive storm 4: 5 parallel cancels restocked only
+        # 3 of 5 units). The SQL expression makes the database do the
+        # addition under the row lock.
+        result = db.execute(
+            update(Inventory)
+            .where(Inventory.product_id == item.product_id)
+            .values(stock_qty=Inventory.stock_qty + item.qty)
+        )
+        if result.rowcount != 1:
+            continue
         inventory = db.scalar(
             select(Inventory).where(Inventory.product_id == item.product_id)
         )
-        if inventory is None:
-            continue
-        inventory.stock_qty += item.qty
-        if inventory.stock_qty > 0:
+        if inventory is not None and inventory.stock_qty > 0:
             price_row = own_platform_price(db, item.product_id)
             if price_row is not None:
                 price_row.in_stock = True
@@ -99,6 +108,18 @@ def _refund_for_cancellation(
     has_cod = any(p.method == "cod" for p in order.payments)
     if order.payment_status not in ("paid", "refunded") and not has_cod:
         return None
+    if has_cod and order.payment_status not in ("paid", "refunded"):
+        # COD money exists only once a partner has actually collected
+        # cash at a door. Cancelling before that means nothing was
+        # ever collected, so no refund — not even a pending_manual
+        # one — is owed (final deep-dive R2-03: a phantom payout row
+        # invites ops to pay out money the business never received).
+        collected = any(
+            s.delivery is not None and s.delivery.cod_collected
+            for s in order.sub_orders
+        )
+        if not collected:
+            return None
     others_active = any(
         s.id != sub.id and s.status != "cancelled" for s in order.sub_orders
     )
@@ -125,6 +146,24 @@ def cancel_sub_order(
     """Cancel one sub-order with full reversal. `actor` is
     'customer' | 'vendor' | 'admin' (recorded in the refund reason).
     Returns the refund row created, if any."""
+    # Serialize every cancellation touching this order (final
+    # deep-dive R2-01 / storm 2: parallel customer + admin cancels
+    # both passed the status check below and each issued a full
+    # provider refund — ₹104 out on ₹52 paid, with refunded_amount
+    # recording only one). Lock order → sub-order, always in that
+    # order, then re-read: the loser of the race now sees the
+    # committed 'cancelled' status and gets the 409. On SQLite (the
+    # test suite) FOR UPDATE is a no-op and behaviour is unchanged.
+    db.scalar(
+        select(Order).where(Order.id == sub.order_id).with_for_update()
+    )
+    db.scalar(
+        select(VendorSubOrder)
+        .where(VendorSubOrder.id == sub.id)
+        .with_for_update()
+    )
+    db.refresh(sub)
+    db.refresh(sub.order)
     if sub.status not in CANCELLABLE_STATUSES:
         raise conflict(
             f"A '{sub.status}' sub-order can no longer be cancelled — "

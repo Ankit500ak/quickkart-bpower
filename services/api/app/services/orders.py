@@ -66,6 +66,11 @@ def place_order(
         select(Cart)
         .where(Cart.user_id == user.id)
         .options(selectinload(Cart.items))
+        # Lock the cart row for the whole checkout (final deep-dive
+        # storm 6: 6 parallel submits of one cart produced 5 duplicate
+        # orders). A concurrent submit now waits, then sees the
+        # cleared cart and fails with cart_empty. No-op on SQLite.
+        .with_for_update()
     )
     if cart is None or not cart.items:
         raise bad_request("Your cart is empty", code="cart_empty")
