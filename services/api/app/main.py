@@ -39,6 +39,21 @@ _HTTP_CODES = {
 def create_app() -> FastAPI:
     app = FastAPI(title="QuickKart Compare API", version="0.1.0")
 
+    @app.middleware("http")
+    async def limit_body_size(request: Request, call_next):
+        # No endpoint accepts uploads or large documents; a ~2 MB
+        # body used to sail through (final deep-dive C-1). Refuse
+        # oversized bodies up front with the standard error shape.
+        length = request.headers.get("content-length")
+        if length is not None and length.isdigit() and int(length) > 1_048_576:
+            return JSONResponse(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                content=error_body(
+                    "payload_too_large", "Request body exceeds the 1 MB limit"
+                ),
+            )
+        return await call_next(request)
+
     app.add_middleware(
         CORSMiddleware,
         # CORS_ORIGINS env (comma-separated); the code default is the

@@ -57,10 +57,14 @@ class CartOut(BaseModel):
 
 class AddressIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
-    phone: str = Field(min_length=7, max_length=20)
+    # Digits with optional leading + and spaces/dashes — letters are
+    # not a phone number (final deep-dive C-3).
+    phone: str = Field(min_length=7, max_length=20, pattern=r"^[+\d][\d\s-]{6,19}$")
     line1: str = Field(min_length=1, max_length=255)
     city: str = Field(min_length=1, max_length=80)
-    pincode: str = Field(min_length=4, max_length=10)
+    # Indian PIN code: exactly 6 digits — the same strictness the
+    # vendor store pincode already had (final deep-dive C-2).
+    pincode: str = Field(pattern=r"^[0-9]{6}$")
 
 
 class CheckoutIn(BaseModel):
@@ -79,20 +83,22 @@ class CheckoutIn(BaseModel):
 class AddressBookIn(BaseModel):
     label: str = Field(default="Home", min_length=1, max_length=40)
     name: str = Field(min_length=1, max_length=120)
-    phone: str = Field(min_length=7, max_length=20)
+    phone: str = Field(min_length=7, max_length=20, pattern=r"^[+\d][\d\s-]{6,19}$")
     line1: str = Field(min_length=1, max_length=255)
     city: str = Field(min_length=1, max_length=80)
-    pincode: str = Field(min_length=4, max_length=10)
+    pincode: str = Field(pattern=r"^[0-9]{6}$")
     is_default: bool = False
 
 
 class AddressBookUpdate(BaseModel):
     label: str | None = Field(default=None, min_length=1, max_length=40)
     name: str | None = Field(default=None, min_length=1, max_length=120)
-    phone: str | None = Field(default=None, min_length=7, max_length=20)
+    phone: str | None = Field(
+        default=None, min_length=7, max_length=20, pattern=r"^[+\d][\d\s-]{6,19}$"
+    )
     line1: str | None = Field(default=None, min_length=1, max_length=255)
     city: str | None = Field(default=None, min_length=1, max_length=80)
-    pincode: str | None = Field(default=None, min_length=4, max_length=10)
+    pincode: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
     is_default: bool | None = None
 
 

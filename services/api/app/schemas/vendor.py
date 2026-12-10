@@ -38,7 +38,7 @@ class VendorProfileUpdate(BaseModel):
     and approval status are admin-owned and deliberately absent."""
 
     store_name: str | None = Field(default=None, min_length=1, max_length=160)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=1000)
     address_line: str | None = Field(default=None, max_length=255)
     city: str | None = Field(default=None, max_length=80)
     pincode: str | None = Field(default=None, pattern=r"^[0-9]{6}$")
