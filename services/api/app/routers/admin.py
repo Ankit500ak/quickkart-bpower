@@ -65,7 +65,7 @@ from ..services.cancellation import cancel_order as cancel_order_service
 from ..services.delivery import assign_delivery
 from ..services.pricing import own_platform, record_price_history
 from ..services.product_delete import delete_product_safely
-from .delivery import _load_delivery, delivery_out
+from .delivery import _eager, _load_delivery, delivery_out
 from .orders import _load_order, _order_out
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -827,7 +827,10 @@ def list_deliveries(
         stmt = stmt.where(Delivery.status == status_filter)
     if partner_id:
         stmt = stmt.where(Delivery.partner_id == partner_id)
-    return [delivery_out(_load_delivery(db, d.id)) for d in db.scalars(stmt)]
+    # One eager query instead of a per-row reload (final deep-dive
+    # B-2), bounded so the board cannot grow without limit.
+    stmt = _eager(stmt).limit(200)
+    return [delivery_out(d) for d in db.scalars(stmt).unique()]
 
 
 @router.post("/deliveries/{delivery_id}/assign", response_model=DeliveryOut)

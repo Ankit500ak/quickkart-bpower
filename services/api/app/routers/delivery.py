@@ -46,11 +46,27 @@ def _get_delivery(db: Session, delivery_id: uuid.UUID) -> Delivery:
     return delivery
 
 
-def delivery_out(delivery: Delivery) -> DeliveryOut:
+def delivery_out(delivery: Delivery, *, pool: bool = False) -> DeliveryOut:
     """Shared builder — the admin router reuses it so both audiences
-    read the same record."""
+    read the same record.
+
+    `pool=True` is the unassigned-pool view (final deep-dive R2-02):
+    before a partner accepts a job they need the area, not the
+    customer — so the pool carries first name + city/pincode only,
+    never the phone number or street address. The full snapshot is
+    revealed once the delivery is assigned to that partner."""
     sub = delivery.sub_order
     order = delivery.order
+    snapshot = order.address_snapshot or {}
+    if pool:
+        customer_name = (order.user.name or "").split(" ")[0]
+        address_snapshot = {
+            "city": snapshot.get("city"),
+            "pincode": snapshot.get("pincode"),
+        }
+    else:
+        customer_name = order.user.name
+        address_snapshot = order.address_snapshot
     return DeliveryOut(
         id=delivery.id,
         sub_order_id=delivery.sub_order_id,
@@ -68,9 +84,9 @@ def delivery_out(delivery: Delivery) -> DeliveryOut:
         cod_amount=delivery.cod_amount,
         cod_collected=delivery.cod_collected,
         cod_remitted_at=delivery.cod_remitted_at,
-        customer_name=order.user.name,
-        customer_city=(order.address_snapshot or {}).get("city"),
-        address_snapshot=order.address_snapshot,
+        customer_name=customer_name,
+        customer_city=snapshot.get("city"),
+        address_snapshot=address_snapshot,
         items=[
             DeliveryItemOut(
                 name=item.product.name,
@@ -82,9 +98,24 @@ def delivery_out(delivery: Delivery) -> DeliveryOut:
     )
 
 
-def _list(db: Session, stmt) -> list[DeliveryOut]:
-    deliveries = db.scalars(stmt.order_by(Delivery.created_at.desc())).unique()
-    return [delivery_out(_load_delivery(db, d.id)) for d in deliveries]
+def _eager(stmt):
+    """The delivery graph in ONE query (final deep-dive B-2: the old
+    list re-loaded every delivery row-by-row — N+1, ~3.5 s live)."""
+    return stmt.options(
+        selectinload(Delivery.sub_order)
+        .selectinload(VendorSubOrder.items)
+        .selectinload(OrderItem.product),
+        selectinload(Delivery.sub_order).selectinload(VendorSubOrder.vendor),
+        selectinload(Delivery.order).selectinload(Order.user),
+        selectinload(Delivery.partner),
+    )
+
+
+def _list(db: Session, stmt, *, pool: bool = False) -> list[DeliveryOut]:
+    deliveries = db.scalars(
+        _eager(stmt.order_by(Delivery.created_at.desc()))
+    ).unique()
+    return [delivery_out(d, pool=pool) for d in deliveries]
 
 
 @router.get("/available", response_model=list[DeliveryOut])
@@ -99,6 +130,7 @@ def available(
             Delivery.status == "awaiting_assignment",
             Delivery.partner_id.is_(None),
         ),
+        pool=True,
     )
 
 

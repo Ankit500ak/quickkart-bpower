@@ -158,21 +158,26 @@ def _customer_order_out(order: Order) -> CustomerOrderOut:
     )
 
 
+def _order_options():
+    """The full order graph as eager-load options — shared by the
+    single-order load and the list (final deep-dive B-1: the list
+    used to re-load every order row-by-row, ~7 s live for 54)."""
+    return (
+        selectinload(Order.sub_orders).selectinload(VendorSubOrder.items)
+        .selectinload(OrderItem.product),
+        selectinload(Order.sub_orders).selectinload(VendorSubOrder.vendor),
+        selectinload(Order.sub_orders).selectinload(VendorSubOrder.commission),
+        selectinload(Order.sub_orders)
+        .selectinload(VendorSubOrder.delivery)
+        .selectinload(Delivery.partner),
+        selectinload(Order.payments),
+        selectinload(Order.refunds),
+    )
+
+
 def _load_order(db: Session, order_id: uuid.UUID) -> Order | None:
     return db.scalar(
-        select(Order)
-        .where(Order.id == order_id)
-        .options(
-            selectinload(Order.sub_orders).selectinload(VendorSubOrder.items)
-            .selectinload(OrderItem.product),
-            selectinload(Order.sub_orders).selectinload(VendorSubOrder.vendor),
-            selectinload(Order.sub_orders).selectinload(VendorSubOrder.commission),
-            selectinload(Order.sub_orders)
-            .selectinload(VendorSubOrder.delivery)
-            .selectinload(Delivery.partner),
-            selectinload(Order.payments),
-            selectinload(Order.refunds),
-        )
+        select(Order).where(Order.id == order_id).options(*_order_options())
     )
 
 
@@ -383,8 +388,9 @@ def list_orders(
         select(Order)
         .where(Order.user_id == current_user.id)
         .order_by(Order.placed_at.desc())
+        .options(*_order_options())
     ).unique()
-    return [_customer_order_out(_load_order(db, o.id)) for o in orders]
+    return [_customer_order_out(o) for o in orders]
 
 
 @router.get("/{order_id}", response_model=CustomerOrderOut)
