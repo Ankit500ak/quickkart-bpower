@@ -5,16 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import { CheckIcon, GridIcon } from "@/components/icons";
 import { api, type Category } from "@/lib/api";
 
-/** Soft tint behind the "All" tile and behind a category whose
- * illustration fails to load (the letter then stands in for the art). */
+/** Soft tint behind a tile whose photograph fails to load (the grid
+ * icon stands in for "All", the category's initial for the rest). */
 const FALLBACK_TINT =
   "bg-cart-soft text-cart-deep dark:bg-emerald-950 dark:text-emerald-300";
 
 /**
  * Horizontally scrollable category rail — white image tiles like the
- * Blinkit/Zepto home aisles. Every seeded category ships an
- * illustration at /categories/<slug>.svg; the tile shows that artwork
- * (falling back to the tinted initial only if the file fails), and
+ * Blinkit/Zepto home aisles. Every seeded category ships a real
+ * product photograph at /categories/<slug>.jpg (crops of the verified
+ * packshots in /products, see docs/DATA_SOURCES.md; the "All" tile
+ * uses a collage of them at /categories/all.jpg). The tile shows that
+ * photo (falling back to the tinted initial only if the file fails), and
  * every label gets the same two-line height so the rail stays level
  * however long a category name is.
  *
@@ -52,22 +54,22 @@ function CategoryTile({
             : "bg-white ring-black/5 group-hover:shadow-[0_10px_24px_-12px_rgba(28,42,18,0.4)] dark:bg-neutral-900 dark:ring-white/10"
         }`}
       >
-        {slug === "" ? (
-          <span
-            className={`flex h-full w-full items-center justify-center ${FALLBACK_TINT}`}
-          >
-            <GridIcon className="h-8 w-8" />
-          </span>
-        ) : imgOk ? (
-          // Category illustrations are local SVGs shipped with the app.
+        {imgOk ? (
+          // Category tiles are local photographs shipped with the app.
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={`/categories/${slug}.svg`}
+            src={slug === "" ? "/categories/all.jpg" : `/categories/${slug}.jpg`}
             alt=""
             className="h-full w-full object-cover"
             loading="lazy"
             onError={() => setImgOk(false)}
           />
+        ) : slug === "" ? (
+          <span
+            className={`flex h-full w-full items-center justify-center ${FALLBACK_TINT}`}
+          >
+            <GridIcon className="h-8 w-8" />
+          </span>
         ) : (
           <span
             className={`flex h-full w-full items-center justify-center text-2xl font-black ${FALLBACK_TINT}`}

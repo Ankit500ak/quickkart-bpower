@@ -126,6 +126,16 @@ that showed empty cartons rather than eggs. A wrong photo is worse
 than the drawn illustration, so anything unverifiable would have
 stayed on the SVG fallback — in the event, all 17 verified.
 
+### Category tile images
+
+The category rail's tiles (`apps/web/public/categories/<slug>.jpg`)
+are crops of the same verified packshots — no new fetches and no
+illustrations: Amul Taaza milk (Dairy, Bread & Eggs), the tomato
+photograph (Fruits & Vegetables), Aashirvaad atta (Atta, Rice & Dal),
+the Fortune Sunlite pouch, cropped to drop the listing's side banner
+(Masala, Oil & More), the Maggi pack (Snacks & Instant Food), and a
+2×2 collage of the milk/tomato/atta/Maggi crops for "All".
+
 ### Per-product image provenance (fetched 9 Dec 2026)
 
 | Product | CDN host | Fetch | Source URL |
