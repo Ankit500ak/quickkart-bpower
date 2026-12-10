@@ -4,7 +4,7 @@ One platform that is **both** a quick-commerce price-comparison engine (Blinkit 
 
 - **Task 1 — Price comparison:** search a grocery product and see per-platform prices, discounts, stock, delivery ETA and last-updated time, with the lowest in-stock price highlighted and a min/max price filter. Every price row is badged **LIVE** or **SNAPSHOT** with a source link (see the data-honesty note below), and every product renders a real illustration.
 - **Task 2 — Marketplace:** customers buy from multiple vendors in one cart; checkout splits the order per vendor and computes commission and payouts. Vendors see and fulfil their own orders (`/vendor/orders`); an **admin panel** (`/admin`) handles vendor approvals, commission settlements, all orders, and product/category management.
-- **Task 3 — Backend & DB:** FastAPI + SQLAlchemy 2.0 + PostgreSQL, 16 tables, JWT auth with server-side role enforcement (real 403s, vendor ownership checks, approval gate).
+- **Task 3 — Backend & DB:** FastAPI + SQLAlchemy 2.0 + PostgreSQL, 22 tables, JWT auth with server-side role enforcement (real 403s, vendor ownership checks, approval gate).
 - **Task 4 — Process:** incremental git history, `.env.example`, this README.
 - **Task 5 — Explanation:** see `docs/TECHNICAL_EXPLANATION.md`.
 - **Storefront extras:** a signal-weighted **recommendation engine** (`GET /api/v1/recommendations`, documented in `docs/RECOMMENDATIONS.md`) drives a "Recommended for you" section on the homepage and marketplace — personalised from order history when logged in, popularity + savings for guests, with the reason printed on every card; the marketplace grid loads by **infinite scroll** with preloading; a **back-to-top button** sits on every page; every cart line shows its **"Sold by" vendor**; and checkout **prefills saved delivery details** (stored on the account at order time, local-draft fallback) so repeat orders don't re-type the address.
@@ -79,7 +79,7 @@ tunnel demo.
 | Render (manual) | `CORS_ORIGINS` | `https://<your-app>.vercel.app` |
 | Vercel (manual) | `NEXT_PUBLIC_API_URL` | `https://<your-api>.onrender.com` |
 
-Tests: `cd services/api && python -m pytest tests/ -q` — 93 tests
+Tests: `cd services/api && python -m pytest tests/ -q` — 175 tests
 (auth/RBAC, compare correctness incl. price-range filter and delivery
 ETA, order-split + commission math, vendor orders, admin order /
 product / category management, product images, collector transports

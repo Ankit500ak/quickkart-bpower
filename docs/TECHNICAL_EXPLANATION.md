@@ -10,7 +10,7 @@ every claim below names the file or mechanism that backs it.
 
 ## 1. Schema design
 
-16 tables (`db/schema.sql`, SQLAlchemy models in
+22 tables (`db/schema.sql`, SQLAlchemy models in
 `services/api/app/models/`). Conventions: UUID primary keys,
 `created_at`/`updated_at` timestamps, money as `numeric(10,2)`
 (Decimal end-to-end — never float), status values as text + CHECK

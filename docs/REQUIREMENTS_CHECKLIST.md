@@ -200,8 +200,9 @@ explanation **10/100** = **100 marks**.
 - **How:** Google Form — https://forms.gle/XHEBKJoaSbwHq2X77 (from the
   assignment email; the PDF contains no submission link or form).
 - **Hand over:** the GitHub repository link (`github.com/Ankit500ak/quickkart-bpower`,
-  public) and the live-demo access — per `SUBMISSION.md`, no public deployment
-  exists, so the form/repo must carry the run instructions instead:
+  public) and the live-demo access — the deployment IS live (Vercel +
+  Render, see `SUBMISSION.md`); the form/repo also carry the local run
+  instructions:
   `docker compose up --build` → web http://localhost:3000, API
   http://localhost:8000/docs, with seeded demo accounts for all three roles
   (admin / customer / two approved vendors + one pending vendor, shared demo
@@ -211,9 +212,9 @@ explanation **10/100** = **100 marks**.
   demo must be walkable role-by-role inside these windows.
 - **Hiring contact:** Gaurav Bajaj, connect@bpower.in (per assignment email /
   `SUBMISSION.md`).
-- **Status at checklist creation (9 Dec 2026):** form NOT yet submitted; the
-  GitHub repo does not yet exist (creation blocked via connector — Ankit to
-  create the empty public repo, then push). See `SUBMISSION.md`.
+- **Status (updated 10 Dec 2026):** form NOT yet submitted (Ankit submits
+  before 13 Dec); the GitHub repo is public and the deployment is live.
+  See `SUBMISSION.md`.
 
 ## Notes / known tensions in the brief itself
 
